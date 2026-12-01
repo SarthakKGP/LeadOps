@@ -138,3 +138,28 @@ def test_response_body_limit_keeps_actual_status(monkeypatch):
     install_mock_socket(monkeypatch)
     response = fetch(dns, "https://example.org/", max_bytes=4)
     assert (response.status, response.body, response.body_error) == (200, b"", "BODY_TOO_LARGE")
+
+
+def test_compressed_body_is_not_decoded(monkeypatch):
+    dns = FixtureDNS({("example.org", "A"): [(IP,)]})
+    install_mock_socket(monkeypatch, b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabc")
+    response = fetch(dns, "https://example.org/")
+    assert (response.status, response.body, response.body_error) == (200, b"", "UNSUPPORTED_ENCODING")
+
+
+def test_deadline_includes_body_read_and_keeps_http_status(monkeypatch):
+    class SlowStream(FixtureStream):
+        async def read(self, max_bytes, timeout=None):
+            if self._buffer:
+                return await super().read(max_bytes, timeout)
+            await asyncio.sleep(1)
+            pytest.fail("The website deadline did not cancel the stalled response")
+
+    async def connect(_self, host, port, *args):
+        return SlowStream(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n", (host, port))
+
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", connect)
+    dns = FixtureDNS({("example.org", "A"): [(IP,)]})
+    with pytest.raises(SafeHTTPError, match="TIMEOUT") as caught:
+        fetch(dns, "https://example.org/")
+    assert caught.value.status == 200

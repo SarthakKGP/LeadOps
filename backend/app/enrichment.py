@@ -22,6 +22,7 @@ class EnrichmentResult:
     email_host: str | None = None
     website_host: str | None = None
     events: tuple[TraceEvent, ...] = ()
+    website_terminal_host: str | None = None
 
 
 @dataclass(frozen=True)
@@ -156,4 +157,5 @@ class Enricher:
         )
         return EnrichmentResult(
             value, email.state, website.state, email.host, extracted.company_domain, (email_event, website_event),
+            website_event.details["hops"][-1][0] if website.state == "verified" and website_event.details["hops"] else None,
         )

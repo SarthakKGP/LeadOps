@@ -32,6 +32,13 @@ class IngestRequest(StrictModel):
             raise ValueError("raw_text must contain valid text")
         return value
 
+    @field_validator("external_id")
+    @classmethod
+    def valid_external_id(cls, value: str | None) -> str | None:
+        if value and ("\x00" in value or any(0xD800 <= ord(char) <= 0xDFFF for char in value)):
+            raise ValueError("external_id must contain valid text")
+        return value
+
 
 class Extracted(StrictModel):
     contact_name: ShortText | None

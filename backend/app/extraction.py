@@ -52,6 +52,7 @@ class ExtractionResult:
     fallback_code: str | None = None
     attempts: tuple[TraceEvent, ...] = ()
     removed_fields: tuple[str, ...] = ()
+    grounding_event: TraceEvent | None = None
 
 
 def fallback(code: str, attempts: tuple[TraceEvent, ...] = ()) -> ExtractionResult:
@@ -79,6 +80,7 @@ def supported_excerpt(excerpt: str | None, raw_text: str) -> str | None:
 
 
 def ground(candidate: Candidate, raw_text: str, attempts: tuple[TraceEvent, ...] = ()) -> ExtractionResult:
+    timer = StageTimer("schema_and_grounding")
     fields = candidate.model_dump(exclude={"intent_evidence", "non_actionable_evidence"})
     source = normalized_text(raw_text)
     for name in ("contact_name", "company_name", "budget"):
@@ -108,8 +110,14 @@ def ground(candidate: Candidate, raw_text: str, attempts: tuple[TraceEvent, ...]
         name for name in NULLABLE_FIELDS
         if getattr(candidate, name) and (fields[name] is None or (name == "company_domain" and not explicit_host and host != inferred))
     )
-    return ExtractionResult(Extracted.model_validate(fields), intent_evidence, non_actionable,
-                            attempts=attempts, removed_fields=removed)
+    extracted = Extracted.model_validate(fields)
+    event = timer.finish(
+        "passed", model_schema_valid=True, unsupported_fields_removed=list(removed),
+        missing_fields=extracted.missing_fields, intent_evidence=intent_evidence,
+        non_actionable_evidence=non_actionable,
+    )
+    return ExtractionResult(extracted, intent_evidence, non_actionable, attempts=attempts,
+                            removed_fields=removed, grounding_event=event)
 
 
 class ProviderError(Exception):
@@ -156,7 +164,7 @@ class GeminiExtractor:
         if response.status_code == 429:
             raise ProviderError("GEMINI_RATE_LIMIT", retryable=True,
                                 retry_after=retry_after_seconds(response.headers.get("Retry-After")))
-        if response.status_code in {408, 500, 502, 503, 504}:
+        if response.status_code == 408 or (500 <= response.status_code < 600 and response.status_code not in {501, 505}):
             raise ProviderError("GEMINI_TRANSIENT_HTTP", retryable=True)
         if response.status_code in {401, 403}:
             raise ProviderError("GEMINI_AUTH_ERROR")
