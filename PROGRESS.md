@@ -5,7 +5,7 @@ Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly tw
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
-| 1. Core backend pipeline | Implemented and tested locally. Live Gemini verification blocked | A saved local `GEMINI_API_KEY` and project quota confirmation |
+| 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
 | 2. Persistence, deduplication and batch | Awaiting authorization | Phase 1 and a test PostgreSQL connection |
 | 3. Human review, outbound webhook and frontend | Pending | Phase 2 and a controllable public receiver for a smoke check |
 | 4. Security audit, testing and bug fixes | Pending | Phase 3 and repeatable fixtures |
@@ -28,7 +28,8 @@ Acceptance is a written plan with the original PDF mapped, private inputs covere
 - [x] Implement pinned HTTP, real DNS/MX and website enrichment, and deterministic routing.
 - [x] Execute Pytest (102 passed). Smoke-test local Uvicorn health and no-key ingest (200 and 201), and run live DNS/MX and HTTPS enrichment.
 - [x] Replay three synthetic leads over real local HTTP on 2 December. All three returned 201 with the missing-key fallback, and their traces preserved the originals. The full suite passed again (102 tests).
-- [ ] Verify live Gemini extraction for all three leads and confirm the project's free-tier quota. The saved `.env` had no readable `GEMINI_API_KEY` entry during verification, so the configured `gemini-3.1-flash-lite` received zero calls.
+- [x] After the key was saved, verify live `gemini-3.1-flash-lite` extraction and all three expected routing outcomes across real local HTTP attempts. Fix HTTPX's premature five-second timeout and rerun 102 tests successfully.
+- [ ] Confirm the project's billing tier and exact quotas in Google AI Studio before deployment. Live calls succeeded with no observed 429, establishing access for the tested requests.
 
 Local acceptance includes the PDF intake envelope and validation errors, honest fallback and measured trace, 0.75 threshold and routing precedence, plus connection-safety regression checks. The local process retains only the 100 most recent intake results and clears them on restart. Durable storage, quota accounting, deduplication and batch ingestion belong to Phase 2.
 

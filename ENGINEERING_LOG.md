@@ -42,3 +42,17 @@ A real loopback Uvicorn server returned 200 from health. The synthetic business 
 Separate live probes of the enrichment component verified MX for python.org and gmail.com, flagged Gmail as a free provider, and obtained HTTPS 200 and the title “Welcome to Python.org.” The Gmail probe had no company website to check. These probes used synthetic inputs and ran outside the HTTP intake pipeline.
 
 The complete automated suite passed again with 102 tests. The smoke server was stopped after testing, and captured application and HTTP logs passed the credential scan. Git ignored `.env`. The missing saved credential blocked the live provider check before any provider response could be inspected.
+
+## 2 December 2026 · Phase 1 live verification after key setup
+
+FastAPI loaded the key and matched it against the saved workspace `.env` without printing either value. The real loopback server returned health 200. Live `gemini-3.1-flash-lite` returned structured responses for all three cases across runs. Each successful extraction passed schema validation and grounding. Each intake returned HTTP 201, and the in-process trace matched the response and preserved the original input.
+
+| Synthetic case | Structured extraction and enrichment | Routing observed |
+| --- | --- | --- |
+| Business sales | SALES, LOW urgency on the fixed-build replay, $7,500, confidence 1.0 and no missing fields. Verified python.org MX and followed HTTPS 301 to www.python.org 200, titled “Welcome to Python.org.” | AUTO_QUALIFIED via VERIFIED_BUSINESS_EMAIL |
+| Incomplete Gmail | SALES, LOW urgency, confidence 0.90 on the fixed build. Missing contact name, company name, company domain and budget. Gmail MX verified and the free-provider flag was set. Website check skipped. | NEEDS_REVIEW via FREE_EMAIL |
+| Obvious spam | SPAM, HIGH urgency, confidence 1.0 on the fixed build. All five nullable fields missing. Email and website checks skipped. | REJECTED via SPAM |
+
+The traces also recorded intermittent Gemini 503s, timeouts and safe NEEDS_REVIEW fallbacks after both attempts were exhausted. The eight-second app setting initially allowed HTTPX's default five-second inactivity timeout to cut off requests early. The adapter now passes the configured value to HTTPX explicitly and retains the outer wall-clock deadline. The regression verifies the options sent to the HTTP transport. One successful Gmail attempt after the fix took 6.64 seconds, beyond the previous default cutoff.
+
+All 102 automated tests passed after the fix. The smoke servers stopped and captured HTTP and application logs passed the credential scan. The Gemini API accepted the tested requests and returned no observed HTTP 429. The project's billing tier and exact quota allocations are visible in AI Studio and remain unverified by the smoke checks.

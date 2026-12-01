@@ -55,6 +55,7 @@ def test_structured_request_grounding_and_recomputed_missing_fields():
     body = json.loads(requests[0].content)
     assert requests[0].headers["x-goog-api-key"] == "fixture-key"
     assert "fixture-key" not in str(requests[0].url)
+    assert requests[0].extensions["timeout"] == dict.fromkeys(("connect", "read", "write", "pool"), 8.0)
     assert body["contents"] == [{"role": "user", "parts": [{"text": RAW}]}]
     assert RAW not in body["systemInstruction"]["parts"][0]["text"]
     assert body["generationConfig"]["responseMimeType"] == "application/json"

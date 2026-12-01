@@ -151,6 +151,7 @@ class GeminiExtractor:
         response = await self.http.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{self.settings.gemini_model}:generateContent",
             headers={"x-goog-api-key": key},
+            timeout=self.settings.gemini_timeout_seconds,
             json={
                 "systemInstruction": {"parts": [{"text": SYSTEM_INSTRUCTIONS}]},
                 "contents": [{"role": "user", "parts": [{"text": raw_text}]}],
