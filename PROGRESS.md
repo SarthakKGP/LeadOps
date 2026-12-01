@@ -1,11 +1,11 @@
 # LeadOps development tracker
 
-Updated 1 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0 and 1 were authorized. Phase 2 awaits authorization.
+Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0 and 1 were authorized. Phase 2 awaits authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
-| 1. Core backend pipeline | Implemented and tested locally. Live Gemini pending | Phase 0 and a Gemini key for the live provider check |
+| 1. Core backend pipeline | Implemented and tested locally. Live Gemini verification blocked | A saved local `GEMINI_API_KEY` and project quota confirmation |
 | 2. Persistence, deduplication and batch | Awaiting authorization | Phase 1 and a test PostgreSQL connection |
 | 3. Human review, outbound webhook and frontend | Pending | Phase 2 and a controllable public receiver for a smoke check |
 | 4. Security audit, testing and bug fixes | Pending | Phase 3 and repeatable fixtures |
@@ -27,7 +27,8 @@ Acceptance is a written plan with the original PDF mapped, private inputs covere
 - [x] Implement the FastAPI intake contract, Swagger and health, plus a reusable Gemini extractor with grounding, bounded failure handling and trace events.
 - [x] Implement pinned HTTP, real DNS/MX and website enrichment, and deterministic routing.
 - [x] Execute Pytest (102 passed). Smoke-test local Uvicorn health and no-key ingest (200 and 201), and run live DNS/MX and HTTPS enrichment.
-- [ ] Run a live structured Gemini request with a valid free-tier project key. No key was configured.
+- [x] Replay three synthetic leads over real local HTTP on 2 December. All three returned 201 with the missing-key fallback, and their traces preserved the originals. The full suite passed again (102 tests).
+- [ ] Verify live Gemini extraction for all three leads and confirm the project's free-tier quota. The saved `.env` had no readable `GEMINI_API_KEY` entry during verification, so the configured `gemini-3.1-flash-lite` received zero calls.
 
 Local acceptance includes the PDF intake envelope and validation errors, honest fallback and measured trace, 0.75 threshold and routing precedence, plus connection-safety regression checks. The local process retains only the 100 most recent intake results and clears them on restart. Durable storage, quota accounting, deduplication and batch ingestion belong to Phase 2.
 
