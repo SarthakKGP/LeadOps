@@ -1,6 +1,6 @@
 # LeadOps engineering specification
 
-Phase 0 · 1 December 2026. The local `PS.pdf` (five pages) is authoritative. This spec records choices where the assignment gives latitude. See [TRACEABILITY.md](TRACEABILITY.md) for the page-by-page acceptance checks.
+Updated for Phase 1 on 1 December 2026. The local `PS.pdf` (five pages) is authoritative. This spec records choices where the assignment gives latitude. See [TRACEABILITY.md](TRACEABILITY.md) for the page-by-page acceptance checks.
 
 ## 1. Product and scope
 
@@ -10,7 +10,7 @@ LeadOps takes messy inquiries, extracts a structured lead, checks the available 
 
 Use the proposed React, Vite and Tailwind UI, FastAPI with Pydantic v2, Gemini structured JSON, Supabase PostgreSQL, dnspython, HTTPX, BeautifulSoup, asyncio and Pytest. Add Psycopg 3 with a small async pool for parameterized SQL. Use HTTPX for Gemini's REST API to keep provider calls behind one adapter. Reuse a small shared, tested pinned transport for untrusted requests in enrichment and delivery. Use plain SQL migrations and one FastAPI instance/process with a bounded in-process worker backed by PostgreSQL jobs. Keep Gemini, database and webhook access server-side.
 
-Propose serving Vite's compiled assets from the same Render FastAPI service, with `/` and `/api/*` both public over HTTPS. This removes a second deploy and cross-origin setup for the live demo. A cold start affects both routes. A separate free Render Static Site remains a fallback if public hosting needs to be split or cross-origin access is preferred. Supabase persists data independently of the application filesystem. SQLite would simplify local setup but would lose data on Render Free restarts. A separate queue service would add little for one demo worker and a 50-row cap.
+Serve Vite's compiled assets from the same Render FastAPI service, with `/` and `/api/*` both public over HTTPS. This removes a second deploy and cross-origin setup for the live demo. A cold start affects both routes. Supabase persists data independently of the application filesystem. A separate queue service would add little for one demo worker and a 50-row cap.
 
 ```text
 backend/
@@ -36,29 +36,26 @@ DECISIONS.md
 
 ## 3. End-to-end flow
 
-1. Validate JSON or each CSV record. Insert a submission and atomically get or create the canonical lead. The winner also creates a pipeline job. Attach duplicates to the existing lead and record the source and duplicate event.
+1. Validate JSON or each CSV record. In Phase 2, insert a submission and atomically get or create the canonical lead in a queued state. Attach duplicates to the existing lead and record the source and duplicate event.
 2. A worker claims the job, obtains Gemini quota, validates and grounds the result, then persists extraction and the stage trace. Run live enrichment and record each outcome. Evaluate the ordered routing rules and record their inputs and reason.
 3. In one transaction finalize triage, update row progress and create an outbox item if qualified. Single ingest waits for initial triage and returns the PDF envelope. Batch requests return promptly with a progress URL. Webhook completion runs independently.
 4. The dashboard polls persisted data while work is active. Review writes preserve the initial pipeline snapshot. Approving a review creates an outbox item in the same transaction.
 
+Phase 1 validates and processes single-lead JSON directly. The HTTP-independent pipeline returns the original input, triage response and trace. The app keeps the 100 most recent results in memory for local development. A restart clears them. The persistence and worker flow described below starts in Phase 2.
+
 ## 4. Database contract
 
-Use UUID keys, UTC `timestamptz`, explicit status checks and foreign keys, and JSONB for versioned payloads. Keep network I/O outside DB transactions. Index lead status/finalized time, batch row sequence, trace lead/sequence, and job/outbox state/next eligible time.
+Use six core tables and one quota ledger. Use UUID keys, UTC `timestamptz`, explicit status checks and foreign keys, and JSONB for payloads and external outputs. Keep network I/O outside DB transactions. Index lead status/finalized time, batch row sequence, trace lead/sequence, and processing/delivery state and eligibility times.
 
 | Table | Fields and key constraints |
 | --- | --- |
-| `leads` | id, unique fingerprint, original source and raw text, created/finalized times, initial status and reason, current status and reason, current extraction revision, optimistic version. Triage status is absent until finalized. |
+| `leads` | id, unique fingerprint, original source and raw text, created/finalized times, initial/current status and reason, optimistic version, immutable initial extraction/enrichment JSONB and current JSONB snapshots. Processing lives on the same row via state, stage checkpoint, lease expiry, claim token, eligibility time and recovery count. Triage status is absent until finalized. |
 | `submissions` | id, lead id if accepted, batch id if applicable, row number, source, optional external id, validation/duplicate outcome, error code, received time. Unique batch id and row number. Canonical raw text stays with the lead, with each distinct accepted input retained on its submission if normalization changes it. Store only bounded, sanitized diagnostics for invalid rows. |
-| `extractions` | lead id and immutable revision (unique together), schema version, validated JSON or null, outcome, model, attempt count, evidence and error metadata, created time. The initial revision is immutable. |
-| `enrichments` | lead id and extraction revision (unique together), checked domains, DNS/MX evidence, HTTP status/title, failures, timestamps and durations. |
 | `batches` | id, received time, total rows, state and completion time. Derive per-state counts from submissions to avoid mismatched counters. |
-| `pipeline_jobs` | unique lead id, state, checkpoint, lease expiry, claim token, next eligible time, recovery count. |
-| `trace_events` | ordered event id, lead id and optional submission id, stage, outcome, safe metadata, start and finish times, measured duration. |
-| `reviews` | lead id, action, prior and resulting version, prior and resulting extraction revision, reason and timestamp. Actor is anonymous in this demo. |
+| `trace_events` | ordered event id, lead id and optional submission id, stage, outcome, safe JSONB metadata, start and finish times, measured duration. Append extraction/enrichment evidence and review events with action, prior and resulting version, changed fields, reason and anonymous actor. Commit review events with the lead update. |
 | `webhook_settings` | version, enabled state, protected URL, redacted origin for UI, updated time. Keep full URL in a server-only DB schema and redact path/query from output and logs. |
-| `webhook_deliveries` | unique lead id, immutable qualified payload snapshot, destination version, stable event id, state, next eligible time, lease and claim token. |
-| `webhook_attempts` | delivery id and attempt number (unique together), destination version, outcome, nullable HTTP status, redacted error, start and finish times. |
-| `provider_usage` | provider project/time window key, reserved requests and input token estimate. Persist quota reservations before sending. |
+| `webhook_deliveries` | unique lead id, immutable qualified payload snapshot, destination version, stable event id, state, next eligible time, lease and claim token. Keep attempt records as JSONB on the delivery row. Use a row lock and claim token to assign the next attempt number and update active attempts atomically. Each records destination version, outcomes, HTTP status, redacted error and timings. |
+| `provider_usage` | provider project/time window key, reserved requests and input token estimate. Keep a separate ledger because each atomic reservation applies across leads and needs to survive restarts. |
 
 ## 5. API contracts
 
@@ -68,7 +65,7 @@ JSON uses UTF-8 and UUID strings. Errors use `{"error":{"code":"invalid_raw_text
 
 `POST /api/ingest` accepts `{"source":"email","raw_text":"I'm Mira from Example Studio. Can you quote an integration? Email mira@example.com.","external_id":"demo-1"}`. Source is one of `email`, `form`, `dm`, `transcript`. External id is optional.
 
-First completed intake returns 201 and an existing completed intake returns 200. An in-flight duplicate waits within the same deadline. Both return the immutable initial decision, so the PDF's response continues to have three statuses even after review. The detail endpoint has the current state. Response illustration:
+Phase 1 returns 201 for each processed call. With Phase 2 deduplication, first completed intake returns 201 and an existing completed intake returns 200. An in-flight duplicate waits within the same deadline. Both return the immutable initial decision, so the PDF's response continues to have three statuses even after review. The detail endpoint has the current state. Response illustration:
 
 ```json
 {
@@ -98,7 +95,7 @@ First completed intake returns 201 and an existing completed intake returns 200.
 }
 ```
 
-Every extracted key shown above is required in successful output. Contact name, email, company name, company domain and budget are nullable strings. Intent is SALES, PARTNERSHIP, SUPPORT, SPAM or UNKNOWN. Urgency is HIGH, MEDIUM or LOW, with LOW the conservative default when unstated. Summary is a bounded nonempty string. Confidence is a finite JSON number in [0,1]. Missing fields is an array of the nullable field names whose values are null, in schema order. Validate strictly with no coercion and no extra keys. On exhausted extraction failure return `extracted: null` and `NEEDS_REVIEW`, with the real failure in the reason and trace. The PDF leaves that representation open. Enrichment booleans are true only on positive evidence and use false when no positive evidence exists. The trace distinguishes skipped, failed, known negative and inconclusive. Website status is null when no HTTP response exists.
+Every extracted key shown above is required in every ingest response. Contact name, email, company name, company domain and budget are nullable strings. Intent is SALES, PARTNERSHIP, SUPPORT, SPAM or UNKNOWN. Urgency is HIGH, MEDIUM or LOW, with LOW the conservative default when unstated. Summary is a bounded nonempty string. Confidence is a finite JSON number in [0,1]. Missing fields is an array of the nullable field names whose values are null, in schema order. Validate strictly with no coercion and no extra keys. On exhausted extraction failure return NEEDS_REVIEW and a schema-valid fallback with all nullable fields null, UNKNOWN intent, LOW urgency, a safe summary, every nullable field in missing_fields and confidence score 0.0. The reason and trace identify this score as a fallback sentinel. Enrichment booleans are true only on positive evidence and use false when no positive evidence exists. The trace distinguishes skipped, failed, known negative and inconclusive. Website status is null when no terminal HTTP response exists. In Phase 1 the health endpoint verifies app availability. The DB readiness check starts in Phase 2.
 
 ### Dashboard and operations
 
@@ -123,16 +120,15 @@ Run rules top to bottom and apply the first match. Persist every predicate as tr
 | --- | --- | --- |
 | 1 | Clearly non-actionable gibberish by a narrow deterministic test | REJECTED |
 | 2 | Extraction unusable or unavailable | NEEDS_REVIEW |
-| 3 | Valid extraction says SPAM, or supported classifier evidence confirms irrelevance/no actionable request | REJECTED |
-| 4 | Intent SUPPORT or UNKNOWN | NEEDS_REVIEW |
-| 5 | SALES or PARTNERSHIP, and confidence below 0.75 or no usable email | NEEDS_REVIEW |
-| 6 | Known free email, even with a live company website | NEEDS_REVIEW |
-| 7 | Explicitly unrelated domains, or definitive invalid email domain paired with a live website | NEEDS_REVIEW |
-| 8 | Verification was blocked by the safety policy, or neither path verified | NEEDS_REVIEW |
-| 9 | An aligned website is live or the business email verifies, and any other negative result is a skip, timeout or non-conflicting website failure | AUTO_QUALIFIED |
-| 10 | Any remaining case | NEEDS_REVIEW |
+| 3 | Verification is safety-blocked, the contact uses free email, or verification conflicts | NEEDS_REVIEW |
+| 4 | Grounded classification indicates SPAM or UNKNOWN with explicit evidence of no actionable request | REJECTED |
+| 5 | SUPPORT, uncertain intent, or contradictory evidence of actionability | NEEDS_REVIEW |
+| 6 | SALES or PARTNERSHIP, and confidence below 0.75 or no usable email | NEEDS_REVIEW |
+| 7 | Non-free business MX verified, with website verified, skipped or timed out | AUTO_QUALIFIED |
+| 8 | Aligned website verified with email verification inconclusive due to timeout | AUTO_QUALIFIED |
+| 9 | Any remaining case, including definitive negative or failed checks without a qualifying path | NEEDS_REVIEW |
 
-Use narrow gibberish rules such as punctuation-only or repeated junk with no supported cues. This check can run before the provider call. If it triggers, record both extraction and enrichment as skipped and return a null extraction. For irrelevance/no request, validate an internal actionability classification and require an exact supporting excerpt for a clear-negative decision. Ambiguous classification becomes unknown. Support can be actionable and remains a review case. A website timeout with verified business MX can qualify, as can transient MX failure with aligned website evidence. Record the failing leg. A confirmed MX negative with a live website is a conflict. Manual approve/reject is available only from NEEDS_REVIEW and takes priority for the current status.
+The gibberish precheck handles punctuation-only and obvious repeated-character inputs. It skips provider work and returns the same schema-valid extraction placeholder with a trace that identifies the precheck. A clear-negative decision needs an exact supporting excerpt. Support can be actionable and remains a review case. A website timeout with independently verified business MX can qualify when all other gates pass. An aligned live website can qualify when DNS merely times out and there is no contradicting result. A non-timeout website failure without positive website evidence goes to review. Explicitly unrelated email and website hosts, a redirect to an unrelated hostname, and confirmed negative MX with a live site are verification conflicts. Manual approve/reject is available only from NEEDS_REVIEW and takes priority for the current status.
 
 ## 7. Deduplication, batch and recovery
 
@@ -148,17 +144,17 @@ Leases and claim tokens prevent two workers committing the same job. A stage tra
 
 Use Gemini 3.1 Flash-Lite as the proposed configurable model. Keep system instructions separate from the user data and disable tools, browsing and grounding. Request structured JSON with typed required fields plus internal evidence excerpts and actionability metadata. Keep the PDF schema exact when serializing the public `extracted` object. Use deterministic validation of source spans for email, name, budget, company and explicit domains, allowing only documented normalization. Accept a derived domain only from a grounded non-free email. Remove unsupported nullable values and recompute missing fields. Require supported intent/actionability evidence and request a short faithful summary. Unreliable evidence sends the lead to review. Exact spans reduce hallucinations but do not prove facts or validate all summary semantics.
 
-Parse JSON, validate strict Pydantic models and enforce lengths, enums, email/domain syntax, grounding and finite confidence. At most two provider calls per pipeline run, with one retry for malformed output, missing keys, timeout, 429 or transient 5xx. Bound per-call time to 8 seconds and interactive intake wait to 30 seconds. Configuration or auth failures skip retries. Record model, error class, schema result, attempts, retry timings and real latency. Preserve original text through failures. Confidence is model-reported and uncalibrated. When no result passes validation, retain the lead with no extraction or score and explicit skipped enrichment.
+Parse JSON, validate strict Pydantic models and enforce lengths, enums, email/domain syntax, grounding and finite confidence. Name, company and budget are grounded using casing, Unicode NFC and collapsed whitespace with text boundaries. Email requires a whole address token, preserving local-part case and normalizing the domain. Website hostnames allow ordinary DNS/IDNA normalization and inference only from a grounded non-free email. At most two calls per pipeline run, with one retry for malformed output, missing keys, timeout, 429 or transient 5xx. Phase 1 per-call time is at most 8 seconds. A Retry-After longer than the 2-second inline retry budget causes review. The future worker can reschedule longer pauses and enforce the 30-second interactive wait. Configuration or auth failures skip retries. Trace the model, schema result, attempts, retry timings, grounding and measured latency. Preserve original text on failure and skip enrichment if there is no validated extraction. A model score is uncalibrated. The fallback's 0.0 is identified separately as a sentinel.
 
 ## 9. Live enrichment
 
 Resolve email domain A/AAAA and MX records with bounded dnspython timeouts. Domain verification requires usable MX evidence and valid mail-exchange DNS resolution. Record NXDOMAIN, missing MX, null MX, transient failures and superseded checks separately. A host without MX is unverified under this demo policy, even where implicit mail routing may be possible. Match a small versioned free-provider domain set using normalized exact domains. DNS answers and site responses are always live in the running app.
 
-Check the grounded company hostname with a safe HTTPS GET, following at most two independently vetted redirects. An HTTP fallback on port 80 is permitted for website reachability on an HTTPS connection failure if the total time budget allows. Apply a 5-second wall-clock budget including DNS and redirects, stream at most 64 KiB, and parse a bounded plain-text title from HTML with BeautifulSoup. Capture the terminal HTTP status even if the title cannot be read. Trace each check and honestly distinguish unreachable, HTTP-rejected, safety-blocked, skipped and verified. These checks measure domain or website reachability. Mailbox existence and company legitimacy remain unverified.
+Check the grounded company hostname with a safe HTTPS GET, following at most two independently vetted HTTP(S) redirects. Phase 1 starts with HTTPS and has no separate HTTP fallback after connection or TLS failure. Apply a 5-second wall-clock budget to DNS, redirects, response and title extraction, stream at most 64 KiB, and parse a bounded plain-text title with BeautifulSoup. Capture the terminal HTTP status even if the title cannot be read. Trace each check and distinguish unreachable, HTTP-rejected, safety-blocked, skipped and verified. These checks measure domain or website reachability. Mailbox existence and company legitimacy remain unverified.
 
 ## 10. Human review and outbound delivery
 
-Show raw input next to original and current structured data. Save valid edits as a new revision and recompute missing fields. Reviewer corrections may introduce independently known details and require a reason for changed identity or contact fields. Keep original model confidence immutable and visible as initial model metadata. If extraction failed, allow a reviewer to supply intent, urgency, summary and the nullable fields using the same field validation. Only this reviewer-created variant permits null confidence, since no model score exists. Detail and the approved webhook may carry that variant. For changed domains, rerun live checks on the new revision within the same bounded policy before a successful review write and label outcomes honestly. On affirmative approval, save the final approved payload and outbox atomically. Review remains an override subject to valid reviewer fields. An optimistic version check rejects stale saves or duplicate approve/reject.
+Show raw input next to original and current structured data. Save valid edits as a new revision and recompute missing fields. Reviewer corrections may introduce independently known details and require a reason for changed identity or contact fields. Keep original model confidence immutable and visible as initial model metadata. If extraction failed, allow a reviewer to supply intent, urgency, summary and nullable fields using the same field validation. Preserve the recorded fallback sentinel and its provenance. For changed domains, rerun live checks on the new revision within the same bounded policy before a successful review write and label outcomes honestly. On affirmative approval, save the final approved payload and outbox atomically. Review remains an override subject to valid reviewer fields. An optimistic version check rejects stale saves or duplicate approve/reject.
 
 The dashboard settings field accepts public HTTP(S) destination URLs subject to the safety policy. UI reads return the origin only. When qualified, snapshot the destination version, create one logical delivery, and queue automatically. Without a destination, show `NOT_CONFIGURED` and allow the reviewer to configure one and retry. Worker POSTs the PDF-shaped structured lead JSON with current qualified status (`AUTO_QUALIFIED` or `APPROVED`), extracted fields, enrichment and routing reason. Include stable `Idempotency-Key`, never include raw input or internal trace. Any 2xx is DELIVERED. Otherwise store FAILED or UNKNOWN separately from lead status. Capture actual HTTP status or null, safe error class and timings. Treat 3xx as failure. A manual retry creates a new attempt under the same logical key. It uses the snapshotted destination when still active. If the destination changed or was disabled, stop pending sends and require explicit retry to the currently enabled destination with the change visible to the reviewer. Check status and lease under lock to prevent concurrent sends. Exactly-once delivery needs receiver cooperation because a timeout can follow successful receipt. Slack and Discord may require a provider-specific receiver or adapter because the assignment requires structured lead JSON.
 

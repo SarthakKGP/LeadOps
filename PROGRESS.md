@@ -1,12 +1,12 @@
 # LeadOps development tracker
 
-Updated 1 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Only Phase 0 has been authorized. Acceptance checks for the application remain planned.
+Updated 1 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0 and 1 were authorized. Phase 2 awaits authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
-| 1. Core backend pipeline | Ready for user authorization | Phase 0 and a Gemini project for the live smoke check |
-| 2. Persistence, deduplication and batch | Pending | Phase 1 and a test PostgreSQL connection |
+| 1. Core backend pipeline | Implemented and tested locally. Live Gemini pending | Phase 0 and a Gemini key for the live provider check |
+| 2. Persistence, deduplication and batch | Awaiting authorization | Phase 1 and a test PostgreSQL connection |
 | 3. Human review, outbound webhook and frontend | Pending | Phase 2 and a controllable public receiver for a smoke check |
 | 4. Security audit, testing and bug fixes | Pending | Phase 3 and repeatable fixtures |
 | 5. Deployment, documentation and submission | Pending | Phase 4, user deployment approval, and verified free-tier accounts |
@@ -23,12 +23,13 @@ Acceptance is a written plan with the original PDF mapped, private inputs covere
 
 ## Phase 1 · Core backend pipeline
 
-- [ ] Initialize Git and commit the actual Phase 0 baseline before implementation. Add the FastAPI skeleton and validate the public intake request/response contract.
-- [ ] Implement Gemini structured extraction, grounding, bounded failure handling and trace events.
-- [ ] Implement shared safe HTTP, DNS/MX, website enrichment and deterministic routing.
-- [ ] Run relevant Pytest cases and, with an available key, a synthetic live Gemini/enrichment smoke check.
+- [x] Initialize Git on main and commit the genuine Phase 0 baseline. Verify secrets, PS.pdf, virtual environments and temporary files are ignored.
+- [x] Implement the FastAPI intake contract, Swagger and health, plus a reusable Gemini extractor with grounding, bounded failure handling and trace events.
+- [x] Implement pinned HTTP, real DNS/MX and website enrichment, and deterministic routing.
+- [x] Execute Pytest (102 passed). Smoke-test local Uvicorn health and no-key ingest (200 and 201), and run live DNS/MX and HTTPS enrichment.
+- [ ] Run a live structured Gemini request with a valid free-tier project key. No key was configured.
 
-Acceptance is an intake contract matching the PDF, clear 400s, no fabricated evidence, real provider results with safe failure, and routing tests including the 0.75 edge. Any temporary test storage wiring must be clearly identified, and durable behavior is accepted in Phase 2.
+Local acceptance includes the PDF intake envelope and validation errors, honest fallback and measured trace, 0.75 threshold and routing precedence, plus connection-safety regression checks. The local process retains only the 100 most recent intake results and clears them on restart. Durable storage, quota accounting, deduplication and batch ingestion belong to Phase 2.
 
 ## Phase 2 · Persistence, deduplication and batch
 

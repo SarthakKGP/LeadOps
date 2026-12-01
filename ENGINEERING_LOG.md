@@ -17,6 +17,18 @@ Read all five pages of PS.pdf. The workspace contained the PDF and a local virtu
 
 Published free-tier and connection evidence is recorded in SPEC.md. Live credentials, project-specific quotas and hosted network access remain unverified.
 
-## Implementation evidence
+## 1 December 2026 · Phase 1
 
-No application bug or test result has been observed. For each real issue, record date, observed behavior, reproduction, cause, fix and the executed verification. Use this evidence to write the final one-page DECISIONS.md, including the four PDF decisions, a genuine fixed bug or failure mode, and what two additional weeks would buy.
+| Decision | Reason and trade-off |
+| --- | --- |
+| Use six planned core PostgreSQL tables plus a quota ledger | Inline processing claims and checkpoints on leads, keep extraction/enrichment snapshots in JSONB, store review history in trace events, and append webhook attempts under the delivery row lock. A separate quota ledger enforces project-wide reservations across restarts. |
+| Always return the extracted object | A fallback keeps the PDF keys and nullable fields, with UNKNOWN, LOW, a safe summary and 0.0. The reason and trace identify 0.0 as a fallback sentinel. |
+| Prioritize safety blocks, free email and conflicting verification | These cases reach review before auto-qualification, and an independent verified business MX can qualify when a website simply times out. A timed-out email check can similarly leave aligned website proof available. Definitive negative or misaligned evidence goes to review. |
+| Use HTTPCore's public backend interface to pin outgoing TCP connections | Connect to reviewed numeric addresses, check the peer, and let the HTTP library preserve the URL hostname for Host and verified TLS. Every website redirect is independently vetted. The client disallows redirects for POST. |
+| Retain recent results in development memory | Keep original text and trace together for local verification. The 100-record rolling buffer is cleared by a process restart and will be superseded by persistent storage. |
+
+**Observed bug and fix.** The redirect regression failed because HTTPCore preserved response header casing and the code looked for lowercase `location`. The resulting 302 returned before the target was inspected. Normalize header names before reading them. The focused suite passed afterward, including the test that repeats DNS resolution on a redirect and blocks a subsequent non-public answer. A compressed-content test also checks case-insensitive response headers.
+
+**Executed verification.** The final Pytest run passed 102 tests and `pip check` found no broken requirements. A real local Uvicorn smoke returned 200 from health and 201 with NEEDS_REVIEW from no-key ingest. Live enrichment verified Gmail DNS and MX and retrieved HTTPS 200 with the title “Internet Assigned Numbers Authority” from www.iana.org. The live Gemini check remains pending because no key was configured.
+
+Use this log for the final one-page DECISIONS.md, including the four PDF decisions, a genuine fixed issue and two-week hardening priorities.
