@@ -67,7 +67,7 @@ function Dashboard({ url, go }) {
     <ErrorNote error={stats.error} retry={stats.refresh} />
     <section className="panel queue">
       <div className="queue-header">
-        <Intro icon={Inbox} title="Lead queue">{leads.data ? `${leads.data.total.toLocaleString()} matching leads` : 'Persisted inquiries'}</Intro>
+        <Intro icon={Inbox} title="Lead queue">{leads.data ? `${leads.data.total.toLocaleString()} matching ${leads.data.total === 1 ? 'lead' : 'leads'}` : 'Persisted inquiries'}</Intro>
         <div className="actions"><button className="button small" type="button" onClick={() => { leads.refresh(); stats.refresh() }}><RefreshCw size={15} />Refresh</button>
           <a className="button small" href={`/api/leads/export.csv${status ? `?status=${status}` : ''}`} download><Download size={16} />Export CSV</a>
         </div>

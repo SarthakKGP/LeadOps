@@ -28,7 +28,8 @@ function Timeline({ events }) {
           {item.details.confidence_source === 'fallback_sentinel' && <p className="fallback">Confidence 0.0 is the fallback sentinel.</p>}
           {item.details.retry_in_seconds != null && <p>Retry in {item.details.retry_in_seconds} seconds</p>}
           {item.details.predicates && <div className="predicates">{Object.entries(item.details.predicates).map(([key, value]) =>
-            <div key={key}><span>{pretty(key)}</span><Badge kind="event" value={value === null ? 'unknown' : value ? 'passed' : 'failed'} /></div>)}</div>}
+            <div key={key}><span>{key === 'confidence_at_least_0_75' ? 'Confidence at least 0.75' : pretty(key)}</span>
+              <Badge kind="event" value={value === null ? 'unknown' : value ? 'yes' : 'no'} /></div>)}</div>}
           <Json value={item.details} />
         </div>
       </details>
