@@ -26,11 +26,13 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.1-flash-lite
       - key: GEMINI_REQUESTS_PER_MINUTE
-        sync: false
+        value: "12"
       - key: GEMINI_INPUT_TOKENS_PER_MINUTE
-        sync: false
+        value: "200000"
       - key: GEMINI_REQUESTS_PER_DAY
-        sync: false
+        value: "400"
+      - key: PIPELINE_CONCURRENCY
+        value: "2"
       - key: PUBLIC_REQUESTS_PER_MINUTE_PER_IP
         value: "120"
       - key: PUBLIC_REQUESTS_PER_MINUTE_GLOBAL

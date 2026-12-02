@@ -5,11 +5,11 @@ Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
-| 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
-| 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL and hosted Supabase | Live Gemini batch quota remains to be verified |
+| 1. Core backend pipeline | Implemented and verified locally with live Gemini | User confirmed the project’s Free Tier and quotas in Google AI Studio |
+| 2. Persistence, deduplication and batch | Verified against local PostgreSQL and hosted Supabase, including live Gemini CSV processing | Fresh Gmail and spam rows reached review through fallback after repeated provider errors. Successful extraction for both was verified in Phase 1 single intake |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
-| 5. Deployment, documentation and submission | Prepared locally | Restricted Render DB login, confirmed AI Studio quotas, and approval to publish and deploy |
+| 5. Deployment, documentation and submission | Prepared locally | Restricted Supabase runtime login and approval to publish and deploy |
 
 ## Phase 0 · Engineering specification
 
@@ -29,7 +29,7 @@ Acceptance is a written plan with the original PDF mapped, private inputs covere
 - [x] Execute Pytest (102 passed). Smoke-test local Uvicorn health and no-key ingest (200 and 201), and run live DNS/MX and HTTPS enrichment.
 - [x] Replay three synthetic leads over real local HTTP on 2 December. All three returned 201 with the missing-key fallback, and their traces preserved the originals. The full suite passed again (102 tests).
 - [x] After the key was saved, verify live `gemini-3.1-flash-lite` extraction and all three expected routing outcomes across real local HTTP attempts. Fix HTTPX's premature five-second timeout and rerun 102 tests successfully.
-- [ ] Confirm the project's billing tier and exact quotas in Google AI Studio before deployment. Live calls succeeded with no observed 429, establishing access for the tested requests.
+- [x] Record the user-confirmed Gemini Free Tier quotas of 15 RPM, 250,000 TPM and 500 RPD. Set application ceilings of 12 RPM, 200,000 TPM and 400 RPD with two concurrent CSV workers.
 
 Local acceptance includes the PDF intake envelope and validation errors, honest fallback and measured trace, 0.75 threshold and routing precedence, plus connection-safety regression checks. The local process retains only the 100 most recent intake results and clears them on restart. Durable storage, quota accounting, deduplication and batch ingestion belong to Phase 2.
 
@@ -40,7 +40,8 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 - [x] Add CSV upload, persisted row progress, bounded workers, quota reservations, filtered retrieval and formula-safe export.
 - [x] Run 133 tests with isolated local PostgreSQL and a separate real-loopback HTTP smoke. The 30-row fixture produced 25 processed, two duplicate and three failed rows.
 - [x] Apply both versions to hosted Supabase and verify readiness and persistence across application lifespans. Use the Supabase CA and a ten-second connection timeout for this session pooler.
-- [ ] Run a small real-Gemini batch after confirming sufficient free-tier quota. Phase 1 live single-ingest evidence is already recorded.
+- [x] Run a live Gemini CSV batch on hosted Supabase. The five rows ended as three processed, one duplicate and one invalid. The business lead qualified after live DNS and HTTP. The Gmail and spam leads reached review through extraction fallback in the original batch and a two-row rerun. Both batches preserved traces and recorded one quota reservation per Gemini attempt with two concurrent rows observed.
+- [ ] Verify successful Gmail and spam extraction specifically through hosted CSV when Gemini responds reliably. Phase 1 already verified both through single intake, and the hosted CSV run verified durable fallback for both.
 
 ## Phase 3 · Human review, webhook and frontend
 
@@ -50,7 +51,7 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 - [x] Run all 140 backend tests, frontend lint/build checks, and a headless Edge smoke on FastAPI's compiled frontend against isolated PostgreSQL.
 - [x] Verify real HTTPS delivery and retry using synthetic data and a public testing receiver. The persisted attempt statuses were 503 and 200.
 
-The browser check used a webhook response fixture and Gemini's missing-key fallback to conserve quota. Hosted Supabase readiness and persistence were verified separately. The live Gemini batch remains open.
+The browser check used a webhook response fixture and Gemini's missing-key fallback to conserve quota. Hosted Supabase readiness, persistence and live Gemini CSV processing were verified separately.
 
 ## Phase 4 · Security audit, testing and bug fixes
 
@@ -63,7 +64,7 @@ Acceptance is evidence from executed checks covering the security controls and t
 ## Phase 5 · Deployment, documentation and submission
 
 - [x] Prepare one free Render service, production startup, reproducible builds and the verified public Supabase CA. Document how to use a restricted runtime role and apply future migrations.
-- [ ] Create and verify the restricted Supabase runtime login, confirm Gemini Free Tier quotas, and obtain authorization to publish and deploy.
+- [ ] Create and verify the restricted Supabase runtime login and obtain authorization to publish and deploy.
 - [ ] Publish the public GitHub repository and deploy the frontend and API. Confirm persistence, cold/warm access and live outbound retry.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
 - [ ] Add the verified public URLs and working live curl command to README after deployment.

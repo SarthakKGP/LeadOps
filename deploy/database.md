@@ -2,7 +2,16 @@
 
 Use the owner connection from the operator's machine for `python -m backend.app.migrate`. The operator and Render can use the same Session pooler on port 5432 and the same public CA. Give Render its own login so the service has limited database privileges. [Supabase Session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-1. In a private operator PostgreSQL session, create the login and grant application permissions after applying migrations.
+1. From the repository root, open a private `psql` session using the owner username from Supabase **Connect → Session pooler**. Substitute the host and project reference from that dialog. Enter the existing owner password when prompted.
+
+   ```powershell
+   $env:PGSSLMODE = 'verify-full'
+   $env:PGSSLROOTCERT = (Resolve-Path '.env.supabase-ca.crt').Path
+   $env:PGGSSENCMODE = 'disable'
+   psql --host POOLER_HOST --port 5432 --dbname postgres --username postgres.PROJECT_REF --password
+   ```
+
+2. Create the login and grant application permissions after applying migrations.
 
    ```sql
    CREATE ROLE leadops_app LOGIN;
@@ -16,7 +25,23 @@ Use the owner connection from the operator's machine for `python -m backend.app.
    GRANT USAGE ON ALL SEQUENCES IN SCHEMA leadops TO leadops_app;
    ```
 
-2. In that role administration session, use `psql`'s interactive `\password leadops_app` prompt to set a strong password. In the Session pooler connection string, use the username `leadops_app.PROJECT_REF` and URI-encode the password. Save it only as Render's secret `DATABASE_URL`.
-3. Check readiness using the runtime login. When a future migration adds new objects, review which grants the runtime role needs. Keep the migration credential on the operator's machine.
+3. In the same session, enter `\password leadops_app` and type the new password at the private prompts. Enter `\q` to exit. Keep the password in your password manager.
+4. Reconnect with the runtime username and its new password. The TLS environment from step 1 remains in effect in the same PowerShell session.
+
+   ```powershell
+   psql --host POOLER_HOST --port 5432 --dbname postgres --username leadops_app.PROJECT_REF --password
+   ```
+
+   ```sql
+   SELECT EXISTS (
+       SELECT 1 FROM leadops.schema_migrations WHERE version = '002_webhook'
+   ) AS ready,
+   has_table_privilege(current_user, 'leadops.leads', 'INSERT') AS can_insert_leads,
+   has_table_privilege(current_user, 'leadops.leads', 'DELETE') AS can_delete_leads,
+   has_schema_privilege(current_user, 'leadops', 'CREATE') AS can_create_objects;
+   ```
+
+   Expect `true, true, false, false` in that order. Enter `\q` to exit.
+5. Prepare the Session pooler URL using `leadops_app.PROJECT_REF` as the username. URI-encode the password locally. When deployment is authorized, enter this URL directly as Render's secret `DATABASE_URL`. Keep the owner URL on the operator's machine. Review runtime grants when future migrations add objects.
 
 The existing hosted application was verified with the project's saved login. Provisioning and verifying the dedicated Render login are deployment prerequisites.

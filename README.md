@@ -39,6 +39,18 @@ The queue claims work using PostgreSQL row locks and leases. Two lead slots and 
 
 Normalization collapses whitespace and applies Unicode NFC before hashing the inquiry with SHA-256. PostgreSQL enforces uniqueness across sources. Every submission keeps its source and points to the same canonical lead on replay. Gemini responses are schema-checked and grounded in the original text. An exhausted retry preserves the input with a review fallback.
 
+### Gemini quota
+
+The LeadOps AI Studio project uses `gemini-3.1-flash-lite` on the Free Tier.
+
+| Budget | Confirmed project quota | LeadOps ceiling |
+| --- | ---: | ---: |
+| Requests per minute | 15 | 12 |
+| Input tokens per minute | 250,000 | 200,000 |
+| Requests per day | 500 | 400 |
+
+LeadOps runs two lead-processing slots. The local template and Render Blueprint use the same ceilings. Confirm the quota again if the Gemini project or model changes.
+
 **Routing:** Qualified sales or partnership inquiries need a grounded contact, confidence of at least 0.75, and qualifying business MX or aligned website evidence. Free email, support, uncertainty, and verification conflicts go to review. Spam and clear gibberish are rejected. Review edits preserve the initial response. Approval and its outbox entry are committed together, and delivery retries reuse one event ID.
 
 PostgreSQL stores leads, submissions, batches, trace events, quota reservations, webhook destinations, and delivery attempts in a private schema. Migrations are versioned. The worker saves extraction before enrichment so a restarted app can resume from a checkpoint.
@@ -137,7 +149,7 @@ After publication and deployment are authorized:
 
    For an existing empty public repo, use `git remote add origin https://github.com/OWNER/REPOSITORY.git` and `git push -u origin main`.
 2. Apply migrations locally with the owner connection whenever a migration changes. On the current Supabase project, both migrations have already been applied. Use a separate runtime login under the session pooler. Grant only schema usage, read access to `schema_migrations`, the table operations the app uses, and trace-sequence usage. See [runtime role setup](deploy/database.md).
-3. Create the Render Blueprint from `main`. Supply the restricted `DATABASE_URL`, `GEMINI_API_KEY` and confirmed project quota ceilings in Render. Keep the plan Free. The build and runtime use the tracked public CA, and database migrations run from the operator's machine.
+3. Create the Render Blueprint from `main`. Supply the restricted `DATABASE_URL` and `GEMINI_API_KEY` in Render. The Blueprint sets the verified project's application ceilings. Keep the plan Free. The build and runtime use the tracked public CA, and database migrations run from the operator's machine.
 4. Once deployed, verify the public dashboard, Swagger, readiness, inbound API and 400 contract, batch and review flows, delivery, and export from a clean session. Then update the submission section with verified URLs and a live curl command.
 
 ### Final submission links
