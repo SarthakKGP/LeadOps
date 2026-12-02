@@ -1,14 +1,14 @@
 # LeadOps development tracker
 
-Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0–2 were authorized. Phase 3 awaits authorization.
+Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0–3 were authorized. Phase 4 awaits authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
 | 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
 | 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL over TLS | Supabase connection and project quota remain to be verified |
-| 3. Human review, outbound webhook and frontend | Awaiting authorization | Phase 2 and a controllable public receiver for a smoke check |
-| 4. Security audit, testing and bug fixes | Pending | Phase 3 and repeatable fixtures |
+| 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
+| 4. Security audit, testing and bug fixes | Awaiting authorization | Phase 3 and repeatable fixtures |
 | 5. Deployment, documentation and submission | Pending | Phase 4, user deployment approval, and verified free-tier accounts |
 
 ## Phase 0 · Engineering specification
@@ -44,12 +44,13 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 
 ## Phase 3 · Human review, webhook and frontend
 
-- [ ] Implement review versions, history and validated edits, including rechecked contact domains.
-- [ ] Implement persisted URL settings, outbox, attempts and manual retry.
-- [ ] Build intake and three presets, batch progress, filters, export and expandable execution trace.
-- [ ] Test the complete workflow, including a real receiver if available.
+- [x] Implement review versions, history and validated edits, including rechecked contact domains.
+- [x] Implement redacted settings, transactional outbox creation, delivery claims, attempts and manual retry.
+- [x] Build dashboard, intake and three presets, batch monitoring, lead inspection, settings, and expandable execution trace.
+- [x] Run all 140 backend tests, frontend lint/build checks, and a headless Edge smoke on FastAPI's compiled frontend against isolated PostgreSQL.
+- [x] Verify real HTTPS delivery and retry using synthetic data and a public testing receiver. The persisted attempt statuses were 503 and 200.
 
-Acceptance is clean-session access, persisted filtered/exported results, review with original evidence intact, and one logical delivery with recorded attempts and clear retry status.
+The browser check used a webhook response fixture and Gemini's missing-key fallback to conserve quota. Hosted Supabase verification and the live Gemini batch remain open.
 
 ## Phase 4 · Security audit, testing and bug fixes
 

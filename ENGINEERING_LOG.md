@@ -69,3 +69,17 @@ All 102 automated tests passed after the fix. The smoke servers stopped and capt
 **Executed verification.** 133 tests passed, including the 102 Phase 1 regressions and eight real-database integration cases on isolated PostgreSQL 16.15 schemas over TLS. The 30-row batch used HTTP provider fixtures and measured peak concurrency of two, spacing between calls, and 25 processed, two duplicate and three invalid rows. Separate cases checked rolling RPM, input token and daily limits, persisted 429 cooldown, concurrent deduplication, stale-lease recovery and filtered export. A local Uvicorn smoke over loopback HTTP with TLS to PostgreSQL returned health 200, intake 201, duplicate 200 and CSV acceptance 202, then read one processed, one duplicate and one failed batch row.
 
 Supabase credentials and the exact free Gemini allocations were unavailable. Hosted database verification and a new live-provider batch remain pending.
+
+## 2 December 2026 · Phase 3 review, delivery and frontend
+
+Review is a versioned update that preserves the immutable intake response. Changed contact domains are verified before the optimistic write. Approval and automatic qualification create an outbox record in the same transaction as the final lead state. Destination changes pause queued work, and manual retry uses the active version with the original event ID. Private address checks, DNS pinning and TLS verification are shared with enrichment. Outbound redirects are disabled.
+
+**Observed bug and fix.** The browser initially reached intake, review and trace, then the lead list returned 500. The PostgreSQL JSON path used braces inside a Python f-string, which Python treated as an expression. Replaced it with JSON operators and extended the list regression to assert fallback-confidence provenance. The browser and full test suite passed afterward.
+
+**Backend verification.** 140 automated tests passed against isolated local PostgreSQL 16.15 over TLS, including all 133 prior tests. Coverage included stale/concurrent review, immutable extraction, automatic and manual outbox creation, redaction, private targets, timeout ambiguity, destination changes, delivery claim recovery and the outbound HTTP header. The dependency check passed.
+
+**Browser verification.** Frontend lint and Vite production build passed. Playwright launched headless Edge on the compiled frontend served by FastAPI. All three presets populated the form. Single intake, trace navigation, filter selection, review save, approval, webhook setup and retry, CSV upload/progress, filtered download and reload persistence passed. The dashboard fit a 390 px viewport without page-wide horizontal overflow. Production assets and Swagger returned 200, and an unknown API path returned 404. Browser testing used the actual database and backend, a webhook response fixture, and the no-key Gemini fallback.
+
+**Real outbound verification.** In a separate isolated run, a synthetic approved lead produced a real HTTPS POST to HTTPBingo with response 503. After changing the test destination and using manual retry, the second POST returned 200. Both attempts and their durations were persisted under one event ID, and the lead stayed APPROVED.
+
+Hosted Supabase, live Gemini batch, the broader Phase 4 audit, and deployment/submission checks remain pending.

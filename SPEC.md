@@ -1,6 +1,6 @@
 # LeadOps engineering specification
 
-Updated for Phase 2 on 2 December 2026. The local `PS.pdf` (five pages) is authoritative. This spec records choices where the assignment gives latitude. See [TRACEABILITY.md](TRACEABILITY.md) for the page-by-page acceptance checks.
+Updated for Phase 3 on 2 December 2026. The local `PS.pdf` (five pages) is authoritative. This spec records choices where the assignment gives latitude. See [TRACEABILITY.md](TRACEABILITY.md) for the page-by-page acceptance checks.
 
 ## 1. Product and scope
 
@@ -41,7 +41,7 @@ DECISIONS.md
 3. In one transaction finalize triage, update row progress and create an outbox item if qualified. Single ingest waits for initial triage and returns the PDF envelope. Batch requests return promptly with a progress URL. Webhook completion runs independently.
 4. The dashboard polls persisted data while work is active. Review writes preserve the initial pipeline snapshot. Approving a review creates an outbox item in the same transaction.
 
-Single intake and CSV use the same HTTP-independent pipeline and durable PostgreSQL queue. PostgreSQL is required for readiness and accepted submissions. The API returns a sanitized 503 if storage is unavailable. Phase 3 adds review and webhook execution.
+Single intake and CSV use the same HTTP-independent pipeline and durable PostgreSQL queue. PostgreSQL is required for readiness and accepted submissions. The API returns a sanitized 503 if storage is unavailable. The outbox worker runs in the same FastAPI process as the lead worker.
 
 ## 4. Database contract
 
@@ -104,6 +104,7 @@ Every extracted key shown above is required in every ingest response. Contact na
 | `POST /api/batches` | Multipart field `file` with UTF-8 CSV. 202 `{"batch_id":"UUID","state":"queued","total_rows":3}`. Persist the rows before acknowledging. |
 | `GET /api/batches/{id}` | 200 `{"batch_id":"UUID","state":"running","total_rows":3,"counts":{"queued":1,"running":0,"processed":1,"duplicate":0,"failed":1},"rows":[{"row":3,"state":"failed","lead_id":null,"error_code":"invalid_source"}]}`. State is queued, running or complete. Rows are ordered by logical CSV record number, header is row 1. |
 | `GET /api/leads?status=NEEDS_REVIEW&limit=25&offset=0` | 200 `{"items":[{"lead_id":"UUID","status":"NEEDS_REVIEW","source":"dm","version":1,"webhook_status":"NOT_APPLICABLE"}],"total":1}`. Omit status for All. Sort newest first with UUID tie-breaker. |
+| `GET /api/leads/stats` | 200 with `total` and per-status `counts` from persisted, finalized leads. |
 | `GET /api/leads/{id}` | 200 with `lead_id`, `version`, `status`, `routing_reason`, `source`, `raw_text`, `created_at`, `initial` (original triage envelope), `extracted` (current revision), `enrichment` (current verification plus attempted revision), `submissions`, `trace`, `reviews`, and `delivery` (state, event ID, attempts). Trace events have stage, outcome, timestamps, measured milliseconds and safe details. |
 | `POST /api/leads/{id}/review` | `{"version":1,"action":"approve","edits":{"email":"mira@example.com"},"reason":"Confirmed from supplied context."}`. Actions are `approve`, `reject`, `save`. 200 `{"lead_id":"UUID","status":"APPROVED","version":2,"webhook_status":"PENDING"}`. |
 | `GET /api/settings/webhook` | 200 `{"enabled":true,"destination_origin":"https://receiver.example","version":2}`. |
@@ -147,11 +148,15 @@ Set `DATABASE_URL` in the root `.env` to the PostgreSQL connection string and `D
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
 .\.venv\Scripts\python.exe -m backend.app.migrate
+npm ci --prefix frontend
+npm run --prefix frontend build
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --loop backend.app.runtime:uvicorn_loop --host 127.0.0.1 --port 8000
 .\.venv\Scripts\python.exe -m pytest -q backend\tests
 ```
 
 To enable real PostgreSQL tests, set `LEADOPS_TEST_DATABASE_URL` and, if needed, `LEADOPS_TEST_DATABASE_SSL_ROOT_CERT` for an isolated test database with schema-creation privileges. Tests create and remove only randomly named LeadOps test schemas. The app's `DATABASE_URL` is never substituted for the test URL.
+
+The production frontend is served at `http://127.0.0.1:8000/`, and Swagger is available at `http://127.0.0.1:8000/docs`. For frontend development, run `npm run --prefix frontend dev` in a separate terminal. Vite serves the UI on port 5173 and proxies relative `/api` requests to port 8000 by default. Set `LEADOPS_DEV_BACKEND` to override the development proxy. Set `PUBLIC_APP_ORIGIN` to the actual public application origin when deploying, so the worker blocks direct self-destinations.
 
 ## 8. Extraction and reliability
 
@@ -167,9 +172,9 @@ Check the grounded company hostname with a safe HTTPS GET, following at most two
 
 ## 10. Human review and outbound delivery
 
-Show raw input next to original and current structured data. Save valid edits as a new revision and recompute missing fields. Reviewer corrections may introduce independently known details and require a reason for changed identity or contact fields. Keep original model confidence immutable and visible as initial model metadata. If extraction failed, allow a reviewer to supply intent, urgency, summary and nullable fields using the same field validation. Preserve the recorded fallback sentinel and its provenance. For changed domains, rerun live checks on the new revision within the same bounded policy before a successful review write and label outcomes honestly. On affirmative approval, save the final approved payload and outbox atomically. Review remains an override subject to valid reviewer fields. An optimistic version check rejects stale saves or duplicate approve/reject.
+Show raw input next to original and current structured data. Save valid edits as a new revision and recompute missing fields. A reason is required for approvals, rejections, and edits to identity or contact fields. Keep original model confidence immutable and visible as initial model metadata. If extraction failed, allow a reviewer to supply intent, urgency, summary and nullable fields using the same validation. Preserve the fallback sentinel and its provenance. Recheck changed email or company domains under the bounded enrichment policy. Approval saves the reviewed record, audit trail and outbox in one transaction. The optimistic version check rejects stale writes and repeated terminal actions.
 
-The dashboard settings field accepts public HTTP(S) destination URLs subject to the safety policy. UI reads return the origin only. When qualified, snapshot the destination version, create one logical delivery, and queue automatically. Without a destination, show `NOT_CONFIGURED` and allow the reviewer to configure one and retry. Worker POSTs the PDF-shaped structured lead JSON with current qualified status (`AUTO_QUALIFIED` or `APPROVED`), extracted fields, enrichment and routing reason. Include stable `Idempotency-Key`, never include raw input or internal trace. Any 2xx is DELIVERED. Otherwise store FAILED or UNKNOWN separately from lead status. Capture actual HTTP status or null, safe error class and timings. Treat 3xx as failure. A manual retry creates a new attempt under the same logical key. It uses the snapshotted destination when still active. If the destination changed or was disabled, stop pending sends and require explicit retry to the currently enabled destination with the change visible to the reviewer. Check status and lease under lock to prevent concurrent sends. Exactly-once delivery needs receiver cooperation because a timeout can follow successful receipt. Slack and Discord may require a provider-specific receiver or adapter because the assignment requires structured lead JSON.
+The dashboard settings field accepts public HTTP(S) destination URLs subject to the safety policy. UI reads return the origin only. When qualified, snapshot the destination version, create one logical delivery, and queue automatically. Without a destination, show `NOT_CONFIGURED` and allow manual retry after setup. The worker POSTs the PDF-shaped structured lead JSON with a stable `Idempotency-Key`. The payload contains the lead ID, qualified status, extracted fields, enrichment and routing reason. Any 2xx is DELIVERED. A non-2xx response records failure, and a timeout or interrupted attempt without a known response can be UNKNOWN. A manual retry creates a new attempt under the same logical key using the active destination. Changing or disabling settings pauses pending sends but an already claimed send may finish. Check status and lease under lock to prevent concurrent sends. A receiver can accept a POST before the worker records its response, so exactly-once behavior requires receiver cooperation. Slack and Discord may require a provider-specific adapter for this JSON payload.
 
 ## 11. Security and input hardening
 
