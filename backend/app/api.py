@@ -36,16 +36,19 @@ def invalid_constant(_value: str) -> None:
 
 
 async def read_ingest(request: Request, settings: Settings) -> IngestRequest:
+    return validate_ingest(await read_json(request, settings.max_json_bytes), settings)
+
+
+async def read_json(request: Request, limit: int) -> object:
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > settings.max_json_bytes:
+        if len(body) + len(chunk) > limit:
             raise ApiError(413, "payload_too_large", "JSON body exceeds the byte limit")
         body.extend(chunk)
     try:
-        payload = json.loads(body.decode("utf-8"), parse_constant=invalid_constant)
+        return json.loads(body.decode("utf-8"), parse_constant=invalid_constant)
     except (ValueError, RecursionError):
         raise ApiError(400, "malformed_json", "Request body must be valid UTF-8 JSON") from None
-    return validate_ingest(payload, settings)
 
 
 def validate_ingest(payload: object, settings: Settings) -> IngestRequest:

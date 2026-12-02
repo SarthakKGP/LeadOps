@@ -309,6 +309,7 @@ def test_real_postgres_filtered_list_and_export_cover_all_rows_and_escape_cells(
                 assert response.status_code == 201
             result = (await client.get("/api/leads?status=NEEDS_REVIEW&limit=1")).json()
             assert result["total"] == 2 and len(result["items"]) == 1
+            assert result["items"][0]["fallback_confidence"] is True
             page2 = (await client.get("/api/leads?status=NEEDS_REVIEW&limit=1&offset=1")).json()
             assert result["items"][0]["lead_id"] != page2["items"][0]["lead_id"]
             assert (await client.get("/api/leads?status=APPROVED")).json()["total"] == 0

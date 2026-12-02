@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 
 from .csv_io import COUNTS, CsvRow
 from .db import Database
+from .outbox import enqueue_delivery
 from .pipeline import PipelineResult, unpack_extraction
 from .schemas import IngestRequest
 from .trace import StageTimer, TraceEvent
@@ -33,7 +34,7 @@ class Claim:
 
 
 class LeadStore(Database):
-    async def _trace(self, conn, lead_id: UUID, event: TraceEvent, submission_id: UUID | None = None):
+    async def append_trace(self, conn, lead_id: UUID, event: TraceEvent, submission_id: UUID | None = None):
         await conn.execute(
             """INSERT INTO trace_events (lead_id, submission_id, stage, outcome, started_at, finished_at,
                duration_ms, details) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
@@ -71,8 +72,8 @@ class LeadStore(Database):
             (submission_id, lead_id, batch_id, row_number, lead.source, lead.external_id, lead.raw_text,
              "queued" if created else "duplicate"),
         )
-        await self._trace(conn, lead_id, validation, submission_id)
-        await self._trace(conn, lead_id, timer.finish(
+        await self.append_trace(conn, lead_id, validation, submission_id)
+        await self.append_trace(conn, lead_id, timer.finish(
             "created" if created else "duplicate", source=lead.source, channel="csv" if batch_id else "ingest",
         ), submission_id)
         return lead_id, created
@@ -136,7 +137,7 @@ class LeadStore(Database):
                 "UPDATE submissions SET state = 'running' WHERE lead_id = %s AND state = 'queued'", (row["id"],),
             )
             if row["recovery_count"]:
-                await self._trace(conn, row["id"], StageTimer("recovery").finish(
+                await self.append_trace(conn, row["id"], StageTimer("recovery").finish(
                     "claimed", recovery_count=row["recovery_count"], checkpoint_available=row["checkpoint"] is not None,
                 ))
             return Claim(row["id"], token, IngestRequest(
@@ -152,10 +153,10 @@ class LeadStore(Database):
             if cursor.rowcount:
                 extraction, event = unpack_extraction(payload)
                 for attempt in extraction.attempts:
-                    await self._trace(conn, claim.id, attempt)
-                await self._trace(conn, claim.id, event)
+                    await self.append_trace(conn, claim.id, attempt)
+                await self.append_trace(conn, claim.id, event)
                 if extraction.grounding_event:
-                    await self._trace(conn, claim.id, extraction.grounding_event)
+                    await self.append_trace(conn, claim.id, extraction.grounding_event)
             return cursor.rowcount == 1
 
     async def defer(self, claim: Claim, seconds: float, code: str) -> None:
@@ -171,7 +172,7 @@ class LeadStore(Database):
                     "UPDATE submissions SET state = 'queued', error_code = %s WHERE lead_id = %s AND state = 'running'",
                     (code, claim.id),
                 )
-                await self._trace(conn, claim.id, StageTimer("provider_quota").finish(
+                await self.append_trace(conn, claim.id, StageTimer("provider_quota").finish(
                     "deferred", error_code=code, retry_in_seconds=round(seconds, 3),
                 ))
 
@@ -201,7 +202,9 @@ class LeadStore(Database):
                     or (event.stage == "schema_and_grounding" and event.outcome == "passed")
                 ):
                     continue
-                await self._trace(conn, claim.id, event)
+                await self.append_trace(conn, claim.id, event)
+            if payload["status"] == "AUTO_QUALIFIED":
+                await enqueue_delivery(conn, self.settings.database_schema, claim.id, payload)
             await conn.execute(
                 "UPDATE submissions SET state = %s, error_code = %s WHERE lead_id = %s AND state = 'running'",
                 ("failed" if error else "processed", error, claim.id),
@@ -246,12 +249,24 @@ class LeadStore(Database):
             )).fetchone()
             items = await (await conn.execute(
                 f"""SELECT id AS lead_id, status, source, version, created_at, finalized_at,
+                       extracted ->> 'contact_name' AS contact_name, extracted ->> 'company_name' AS company_name,
+                       extracted ->> 'intent' AS intent, (extracted ->> 'confidence_score')::double precision AS confidence_score,
+                       (initial -> 'extracted' ->> 'summary' = 'No validated extraction is available.') AS fallback_confidence,
                        COALESCE(d.state, 'NOT_APPLICABLE') AS webhook_status
                     FROM leads l LEFT JOIN webhook_deliveries d ON d.lead_id = l.id
                     WHERE {predicate} ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s""",
                 (status, status, limit, offset),
             )).fetchall()
         return {"items": items, "total": total["total"]}
+
+    async def counts(self) -> dict:
+        counts = dict.fromkeys(("AUTO_QUALIFIED", "NEEDS_REVIEW", "APPROVED", "REJECTED"), 0)
+        async with self.connection() as conn:
+            rows = await (await conn.execute(
+                "SELECT status, count(*) AS count FROM leads WHERE finalized_at IS NOT NULL GROUP BY status",
+            )).fetchall()
+        counts.update({row["status"]: row["count"] for row in rows})
+        return {"total": sum(counts.values()), "counts": counts}
 
     async def detail(self, lead_id: UUID) -> dict | None:
         async with self.connection() as conn:

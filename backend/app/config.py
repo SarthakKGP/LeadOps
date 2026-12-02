@@ -35,3 +35,6 @@ class Settings(BaseSettings):
     gemini_requests_per_minute: Annotated[int, Field(ge=1, le=240)] = 4
     gemini_input_tokens_per_minute: Annotated[int, Field(ge=1)] = 12000
     gemini_requests_per_day: Annotated[int, Field(ge=1)] = 40
+    webhook_timeout_seconds: Annotated[float, Field(gt=0, le=10)] = 5
+    webhook_requests_per_minute: Annotated[int, Field(ge=1, le=240)] = 10
+    public_app_origin: str | None = None

@@ -130,12 +130,15 @@ class SafeHTTP:
         return addresses
 
     async def request(self, method: str, url: str, *, timeout: float, max_bytes: int,
-                      follow_redirects: bool = False, content: bytes | None = None) -> SafeResponse:
+                      follow_redirects: bool = False, content: bytes | None = None,
+                      idempotency_key: str | None = None, read_body: bool = True) -> SafeResponse:
         if method not in {"GET", "POST"} or (follow_redirects and method != "GET"):
             raise ValueError("Unsupported outbound request method or redirect policy")
         headers = [(b"accept-encoding", b"identity"), (b"user-agent", b"LeadOps/0.1")]
         if content is not None:
             headers.append((b"content-type", b"application/json"))
+        if idempotency_key is not None:
+            headers.append((b"idempotency-key", idempotency_key.encode("ascii")))
         status: int | None = None
         hops: list[Hop] = []
         try:
@@ -166,6 +169,8 @@ class SafeHTTP:
                                     raise SafeHTTPError("UNSAFE_REDIRECT", blocked=True) from None
                                 continue
                             status = response.status
+                            if not read_body:
+                                return SafeResponse(status, "", b"", hops=tuple(hops))
                             encoding = response_headers.get(b"content-encoding", b"identity").lower()
                             content_type = response_headers.get(b"content-type", b"").decode("latin-1")
                             if encoding not in (b"", b"identity"):
@@ -180,6 +185,17 @@ class SafeHTTP:
             raise SafeHTTPError(error.code, blocked=error.blocked, status=status, hops=tuple(hops)) from None
         except (TimeoutError, httpcore.TimeoutException):
             raise SafeHTTPError("TIMEOUT", status=status, hops=tuple(hops)) from None
+        except httpcore.ConnectError:
+            raise SafeHTTPError("CONNECT_FAILED", status=status, hops=tuple(hops)) from None
         except (OSError, httpcore.NetworkError, httpcore.ProtocolError):
             raise SafeHTTPError("CONNECTION_ERROR", status=status, hops=tuple(hops)) from None
         raise SafeHTTPError("REDIRECT_LIMIT", blocked=True, hops=tuple(hops))
+
+    async def validate_destination(self, raw_url: str, timeout: float) -> httpx.URL:
+        url, host, _ = vetted_url(raw_url)
+        try:
+            async with asyncio.timeout(timeout):
+                await self._addresses(host)
+        except TimeoutError:
+            raise SafeHTTPError("DNS_TIMEOUT") from None
+        return url

@@ -1,7 +1,9 @@
 from collections import deque
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from backend.app.store import Claim
+from backend.app.db import StorageUnavailable
 
 
 class FixtureStore:
@@ -20,6 +22,11 @@ class FixtureStore:
 
     async def ready(self):
         return True
+
+    @asynccontextmanager
+    async def connection(self):
+        raise StorageUnavailable()
+        yield
 
     async def submit(self, lead, validation):
         claim = Claim(uuid4(), uuid4(), lead, True, 0, 0, None)

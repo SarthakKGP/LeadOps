@@ -133,6 +133,22 @@ def test_post_does_not_follow_redirects(monkeypatch):
     assert len(connections) == 1
 
 
+def test_post_sends_idempotency_header_and_stops_after_response_headers(monkeypatch):
+    dns = FixtureDNS({("example.org", "A"): [(IP,)]})
+    connections = install_mock_socket(
+        monkeypatch, b"HTTP/1.1 200 OK\r\nContent-Length: 50000\r\n\r\n"
+    )
+    response = asyncio.run(SafeHTTP(dns).request(
+        "POST", "https://example.org/webhook?example=1", timeout=0.5, max_bytes=0,
+        content=b'{"status":"APPROVED"}', idempotency_key="stable-event-id", read_body=False,
+    ))
+    wire = b"".join(connections[0][2].writes)
+    assert b"POST /webhook?example=1 HTTP/1.1" in wire
+    assert b"idempotency-key: stable-event-id" in wire.lower()
+    assert b'{"status":"APPROVED"}' in wire
+    assert response.status == 200 and response.body == b""
+
+
 def test_response_body_limit_keeps_actual_status(monkeypatch):
     dns = FixtureDNS({("example.org", "A"): [(IP,)]})
     install_mock_socket(monkeypatch)

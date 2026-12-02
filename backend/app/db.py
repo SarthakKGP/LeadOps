@@ -69,6 +69,6 @@ class Database:
         async with self.connection() as conn:
             row = await (await conn.execute(
                 "SELECT 1 FROM schema_migrations WHERE version = %s AND to_regclass('leads') IS NOT NULL",
-                ("001_initial",),
+                ("002_webhook",),
             )).fetchone()
             return row is not None

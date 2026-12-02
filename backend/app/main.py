@@ -2,15 +2,18 @@ import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from tempfile import SpooledTemporaryFile
 from typing import Annotated
 from uuid import UUID
 
 import httpx
 from fastapi import FastAPI, Query, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
-from .api import ApiError, api_error_response, read_csv_upload, read_ingest
+from .api import ApiError, api_error_response, read_csv_upload, read_ingest, read_json
 from .config import Settings
 from .csv_io import parse_csv
 from .db import StorageUnavailable
@@ -19,13 +22,16 @@ from .enrichment import Enricher
 from .extraction import GeminiExtractor
 from .pipeline import Pipeline, validated_input
 from .quota import ProviderQuota
+from .review import Reviewer, ReviewRequest
 from .safe_http import SafeHTTP
 from .schemas import ErrorResponse, IngestRequest, IngestResponse, LeadStatus
 from .store import LeadStore, QueueFull
 from .trace import StageTimer
+from .webhook import DestinationRequest, Webhooks
 from .worker import Worker
 
 logger = logging.getLogger(__name__)
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 async def unexpected_error_response(request: Request, error: Exception):
@@ -52,15 +58,18 @@ def create_app(
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False, transport=provider_transport) as http:
                 verification = asyncio.Semaphore(config.enrichment_concurrency)
                 dns = DNSLookup(config.dns_timeout_seconds, verification)
+                safe_http = SafeHTTP(dns, verification)
                 app.state.settings = config
                 app.state.store = database
                 app.state.pipeline = Pipeline(
                     GeminiExtractor(config, http, ProviderQuota(database)),
-                    Enricher(config, dns, SafeHTTP(dns, verification)),
+                    Enricher(config, dns, safe_http),
                 )
+                app.state.reviewer = Reviewer(database, app.state.pipeline.enricher)
                 worker = Worker(database, app.state.pipeline)
                 app.state.worker = worker
-                async with worker.running():
+                app.state.webhooks = Webhooks(database, safe_http)
+                async with worker.running(), app.state.webhooks.running():
                     yield
         finally:
             await database.close()
@@ -146,12 +155,58 @@ def create_app(
             "Content-Disposition": 'attachment; filename="leadops.csv"',
         })
 
+    @app.get("/api/leads/stats")
+    async def lead_stats(request: Request):
+        return await request.app.state.store.counts()
+
+    @app.post("/api/leads/{id}/review")
+    async def review_lead(request: Request, id: UUID):
+        try:
+            review = ReviewRequest.model_validate(await read_json(request, 8192))
+        except ValidationError as error:
+            field = ".".join(str(part) for part in error.errors(include_input=False)[0]["loc"])
+            raise ApiError(422, "invalid_review", "Invalid review fields", field or None) from None
+        return await request.app.state.reviewer.apply(id, review)
+
     @app.get("/api/leads/{id}")
     async def get_lead(request: Request, id: UUID):
         lead = await request.app.state.store.detail(id)
         if lead is None:
             raise ApiError(404, "lead_not_found", "Lead was not found")
         return lead
+
+    @app.get("/api/settings/webhook")
+    async def get_webhook(request: Request):
+        return await request.app.state.webhooks.get_settings()
+
+    @app.put("/api/settings/webhook")
+    async def configure_webhook(request: Request):
+        try:
+            setting = DestinationRequest.model_validate(await read_json(request, 8192))
+        except ValidationError:
+            raise ApiError(422, "invalid_webhook_destination", "Enter a public HTTP(S) URL or null", "url") from None
+        return await request.app.state.webhooks.configure(setting.url)
+
+    @app.post("/api/leads/{id}/webhook/retry", status_code=202)
+    async def retry_webhook(request: Request, id: UUID):
+        return await request.app.state.webhooks.retry(id)
+
+    @app.api_route("/api/{path:path}", methods=["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD", "OPTIONS"],
+                   include_in_schema=False)
+    async def unknown_api():
+        raise ApiError(404, "api_not_found", "API endpoint was not found")
+
+    if (FRONTEND / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=FRONTEND / "assets"), name="frontend-assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def frontend(path: str):
+        if path == "api":
+            raise ApiError(404, "api_not_found", "API endpoint was not found")
+        target = FRONTEND / ("sample-leads.csv" if path == "sample-leads.csv" else "index.html")
+        if (Path(path).suffix and path != "sample-leads.csv") or not target.is_file():
+            raise ApiError(404, "frontend_not_found", "Frontend resource was not found")
+        return FileResponse(target, headers={"Cache-Control": "no-cache"})
 
     return app
 
