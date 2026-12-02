@@ -1,3 +1,5 @@
+from asyncio import Semaphore
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,8 +17,9 @@ class DNSResult:
 
 
 class DNSLookup:
-    def __init__(self, timeout: float) -> None:
+    def __init__(self, timeout: float, gate: Semaphore | None = None) -> None:
         self.timeout = timeout
+        self.gate = gate
         try:
             self.resolver = dns.asyncresolver.Resolver()
         except (OSError, dns.exception.DNSException):
@@ -26,7 +29,8 @@ class DNSLookup:
         if self.resolver is None:
             return DNSResult("error")
         try:
-            answer = await self.resolver.resolve(host, record_type, lifetime=self.timeout, search=False)
+            async with self.gate if self.gate is not None else nullcontext():
+                answer = await self.resolver.resolve(host, record_type, lifetime=self.timeout, search=False)
         except dns.resolver.NXDOMAIN:
             return DNSResult("nxdomain")
         except dns.resolver.NoAnswer:

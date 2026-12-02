@@ -12,6 +12,7 @@ from backend.app.enrichment import Enricher
 from backend.app.main import create_app
 from backend.app.safe_http import SafeResponse
 from backend.app.schemas import NULLABLE_FIELDS
+from backend.tests.fake_store import FixtureStore
 from backend.tests.test_enrichment import FixtureDNS, FixtureWebsite
 from backend.tests.test_extraction import RAW, VALID, provider_output
 
@@ -25,13 +26,15 @@ ENRICHMENT_FIELDS = {
 @asynccontextmanager
 async def client_for(app):
     async with app.router.lifespan_context(app):
+        if isinstance(app.state.store, FixtureStore):
+            app.state.pipeline.extractor.quota = None
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             yield client
 
 
 def dev_app(**overrides):
     settings = Settings(_env_file=None, **({"gemini_api_key": None} | overrides))
-    return create_app(settings)
+    return create_app(settings, store=FixtureStore(settings))
 
 
 def test_health_and_swagger():
@@ -74,7 +77,7 @@ def test_bad_ingest_returns_a_clear_400(payload, code, field):
             assert error["code"] == code
             assert error.get("field") == field
             assert error["message"]
-            assert not app.state.recent_leads
+            assert not app.state.store.records
     asyncio.run(run())
 
 
@@ -117,7 +120,7 @@ def test_fallback_keeps_the_same_contract_and_preserves_original_input(source):
             assert data["status"] == "NEEDS_REVIEW"
             assert data["extracted"]["missing_fields"] == list(NULLABLE_FIELDS)
             assert data["extracted"]["confidence_score"] == 0.0
-            result = app.state.recent_leads[-1]
+            result = app.state.store.records[-1]
             assert result.original.raw_text == raw
             assert result.original.external_id == "fixture"
             events = {event.stage: event for event in result.trace}
@@ -131,7 +134,8 @@ def test_fallback_keeps_the_same_contract_and_preserves_original_input(source):
 def test_valid_ingest_runs_all_pipeline_stages_and_qualifies():
     async def run():
         settings = Settings(_env_file=None, gemini_api_key="fixture-key")
-        app = create_app(settings, provider_transport=httpx.MockTransport(lambda _: provider_output(VALID)))
+        app = create_app(settings, provider_transport=httpx.MockTransport(lambda _: provider_output(VALID)),
+                         store=FixtureStore(settings))
         dns = FixtureDNS({
             ("example.org", "MX"): DNSResult("ok", ("10 mx.example.org.",)),
             ("mx.example.org.", "A"): DNSResult("ok", ("93.184.216.34",)),
@@ -148,7 +152,7 @@ def test_valid_ingest_runs_all_pipeline_stages_and_qualifies():
             assert data["extracted"]["email"] == "Mira@example.org"
             assert set(data["extracted"]) == EXTRACTED_FIELDS
             assert set(data["enrichment"]) == ENRICHMENT_FIELDS
-            record = app.state.recent_leads[-1]
+            record = app.state.store.records[-1]
             assert record.original.raw_text == RAW
             assert [event.stage for event in record.trace] == [
                 "input_validation", "gemini_attempt", "extraction", "schema_and_grounding",
@@ -163,8 +167,8 @@ def test_gibberish_is_rejected_without_provider_or_dns():
         def no_provider(_request):
             pytest.fail("gibberish must not call Gemini")
 
-        app = create_app(Settings(_env_file=None, gemini_api_key="fixture-key"),
-                         provider_transport=httpx.MockTransport(no_provider))
+        settings = Settings(_env_file=None, gemini_api_key="fixture-key")
+        app = create_app(settings, provider_transport=httpx.MockTransport(no_provider), store=FixtureStore(settings))
         async with client_for(app) as client:
             response = await client.post("/api/ingest", json={"source": "form", "raw_text": "?!.. !"})
             assert response.status_code == 201

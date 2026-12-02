@@ -7,6 +7,7 @@ Source = Literal["email", "form", "dm", "transcript"]
 Intent = Literal["SALES", "PARTNERSHIP", "SUPPORT", "SPAM", "UNKNOWN"]
 Urgency = Literal["HIGH", "MEDIUM", "LOW"]
 Status = Literal["AUTO_QUALIFIED", "NEEDS_REVIEW", "REJECTED"]
+LeadStatus = Literal["AUTO_QUALIFIED", "NEEDS_REVIEW", "APPROVED", "REJECTED"]
 NullableField = Literal["contact_name", "email", "company_name", "company_domain", "budget"]
 NULLABLE_FIELDS: tuple[NullableField, ...] = (
     "contact_name", "email", "company_name", "company_domain", "budget"
@@ -74,6 +75,7 @@ class ErrorDetail(StrictModel):
     code: str
     message: str
     field: str | None = None
+    lead_id: UUID | None = None
 
 
 class ErrorResponse(StrictModel):

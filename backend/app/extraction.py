@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from pydantic import StringConstraints, ValidationError
 
 from .config import Settings
 from .contact import FREE_EMAIL_DOMAINS, normalize_email, normalize_host
+from .quota import ProviderQuota, QuotaDelay
 from .schemas import NULLABLE_FIELDS, Extracted
 from .trace import StageTimer, TraceEvent
 
@@ -143,9 +145,10 @@ def retry_after_seconds(value: str | None) -> float:
 
 
 class GeminiExtractor:
-    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+    def __init__(self, settings: Settings, http: httpx.AsyncClient, quota: ProviderQuota | None = None) -> None:
         self.settings = settings
         self.http = http
+        self.quota = quota
 
     async def _candidate(self, raw_text: str, key: str) -> Candidate:
         response = await self.http.post(
@@ -196,7 +199,23 @@ class GeminiExtractor:
         if key is None or not key.get_secret_value().strip():
             return fallback("GEMINI_KEY_MISSING")
         attempts: list[TraceEvent] = []
+        token_estimate = len(raw_text.encode("utf-8")) + len(SYSTEM_INSTRUCTIONS.encode("utf-8")) + len(
+            json.dumps(GEMINI_SCHEMA).encode("utf-8")
+        ) + 128
         for number in range(1, self.settings.gemini_max_attempts + 1):
+            if self.quota:
+                try:
+                    await self.quota.reserve(token_estimate)
+                except QuotaDelay as delay:
+                    if not attempts:
+                        raise
+                    if delay.seconds > 2:
+                        return fallback(delay.code, tuple(attempts))
+                    await asyncio.sleep(delay.seconds + 0.02)
+                    try:
+                        await self.quota.reserve(token_estimate)
+                    except QuotaDelay as remaining:
+                        return fallback(remaining.code, tuple(attempts))
             timer = StageTimer("gemini_attempt")
             try:
                 async with asyncio.timeout(self.settings.gemini_timeout_seconds):
@@ -213,6 +232,10 @@ class GeminiExtractor:
 
             retry = failure.retryable and number < self.settings.gemini_max_attempts and failure.retry_after <= 2
             delay = max(failure.retry_after, min(2, 0.25 * 2 ** (number - 1) + uniform(0, 0.1))) if retry else 0
+            if self.quota and failure.code == "GEMINI_RATE_LIMIT":
+                await self.quota.pause(max(1, failure.retry_after, delay))
+                if retry:
+                    delay = max(1, delay)
             attempts.append(timer.finish(
                 "failed", attempt=number, error_code=failure.code,
                 schema_valid=False if failure.code == "GEMINI_INVALID_SCHEMA" else None,

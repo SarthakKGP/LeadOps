@@ -50,7 +50,7 @@ class Database:
             await self.pool.close()
 
     async def _configure(self, conn) -> None:
-        # The pool's background logs can contain driver connection diagnostics.
+        # Keep the application schema separate from Supabase's exposed schemas.
         await conn.execute(sql.SQL("SET search_path TO {}, pg_catalog").format(sql.Identifier(self.settings.database_schema)))
         await conn.execute("SET TIME ZONE 'UTC'")
         await conn.commit()

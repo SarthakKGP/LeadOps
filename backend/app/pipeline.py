@@ -1,10 +1,12 @@
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from .enrichment import Enricher, EnrichmentResult
-from .extraction import GeminiExtractor, fallback
+from .extraction import ExtractionResult, GeminiExtractor, fallback
 from .routing import RULESET_VERSION, is_gibberish, route
-from .schemas import Enrichment, IngestRequest, IngestResponse
+from .schemas import Enrichment, Extracted, IngestRequest, IngestResponse
 from .trace import StageTimer, TraceEvent
 
 
@@ -13,6 +15,31 @@ class PipelineResult:
     original: IngestRequest
     response: IngestResponse
     trace: tuple[TraceEvent, ...]
+
+
+def pack_extraction(result: ExtractionResult, event: TraceEvent) -> dict:
+    def encode(item: TraceEvent) -> dict:
+        return asdict(item) | {"started_at": item.started_at.isoformat(), "finished_at": item.finished_at.isoformat()}
+
+    return {
+        "extracted": result.extracted.model_dump(mode="json"), "evidence": result.evidence,
+        "non_actionable_evidence": result.non_actionable_evidence, "fallback_code": result.fallback_code,
+        "attempts": [encode(attempt) for attempt in result.attempts], "event": encode(event),
+        "grounding": encode(result.grounding_event) if result.grounding_event else None,
+    }
+
+
+def unpack_extraction(data: dict) -> tuple[ExtractionResult, TraceEvent]:
+    def decode(item: dict) -> TraceEvent:
+        return TraceEvent(**(item | {"started_at": datetime.fromisoformat(item["started_at"]),
+                                     "finished_at": datetime.fromisoformat(item["finished_at"])}))
+
+    return ExtractionResult(
+        Extracted.model_validate(data["extracted"]), evidence=data["evidence"],
+        non_actionable_evidence=data["non_actionable_evidence"], fallback_code=data["fallback_code"],
+        attempts=tuple(decode(attempt) for attempt in data["attempts"]),
+        grounding_event=decode(data["grounding"]) if data["grounding"] else None,
+    ), decode(data["event"])
 
 
 def validated_input(timer: StageTimer, lead: IngestRequest, *, prevalidated: bool = False) -> TraceEvent:
@@ -27,21 +54,29 @@ class Pipeline:
 
     async def process(
         self, lead: IngestRequest, *, lead_id: UUID | None = None, validation: TraceEvent | None = None,
+        checkpoint: dict | None = None, save_extraction: Callable[[dict], Awaitable[None]] | None = None,
+        fallback_code: str | None = None,
     ) -> PipelineResult:
         validation = validation or validated_input(StageTimer("input_validation"), lead, prevalidated=True)
-        gibberish = is_gibberish(lead.raw_text)
-        extraction_timer = StageTimer("extraction")
-        extraction = fallback("GIBBERISH_PRECHECK") if gibberish else await self.extractor.extract(lead.raw_text)
-        extraction_event = extraction_timer.finish(
-            "skipped" if gibberish else "fallback" if extraction.fallback_code else "passed",
-            model=None if gibberish else self.extractor.settings.gemini_model,
-            attempt_count=len(extraction.attempts),
-            retry_count=max(0, len(extraction.attempts) - 1),
-            error_code=extraction.fallback_code,
-            confidence_score=extraction.extracted.confidence_score,
-            confidence_source="fallback_sentinel" if extraction.fallback_code else "model",
-            extracted=extraction.extracted.model_dump(),
-        )
+        gibberish = is_gibberish(lead.raw_text) and fallback_code is None
+        if checkpoint is not None and fallback_code is None:
+            extraction, extraction_event = unpack_extraction(checkpoint)
+        else:
+            extraction_timer = StageTimer("extraction")
+            skip_code = "GIBBERISH_PRECHECK" if gibberish else fallback_code
+            extraction = fallback(skip_code) if skip_code else await self.extractor.extract(lead.raw_text)
+            extraction_event = extraction_timer.finish(
+                "skipped" if gibberish else "fallback" if extraction.fallback_code else "passed",
+                model=None if gibberish else self.extractor.settings.gemini_model,
+                attempt_count=len(extraction.attempts),
+                retry_count=max(0, len(extraction.attempts) - 1),
+                error_code=extraction.fallback_code,
+                confidence_score=extraction.extracted.confidence_score,
+                confidence_source="fallback_sentinel" if extraction.fallback_code else "model",
+                extracted=extraction.extracted.model_dump(),
+            )
+            if save_extraction:
+                await save_extraction(pack_extraction(extraction, extraction_event))
         schema_event = extraction.grounding_event or StageTimer("schema_and_grounding").finish(
             "skipped", reason=extraction.fallback_code,
         )

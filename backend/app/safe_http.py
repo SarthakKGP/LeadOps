@@ -1,5 +1,6 @@
 import asyncio
 import ipaddress
+from contextlib import nullcontext
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -104,9 +105,10 @@ class PinnedBackend(httpcore.AnyIOBackend):
 
 
 class SafeHTTP:
-    def __init__(self, lookup: DNSLookup) -> None:
+    def __init__(self, lookup: DNSLookup, gate: asyncio.Semaphore | None = None) -> None:
         self.lookup = lookup
         self.tls = httpcore.default_ssl_context()
+        self.gate = gate
 
     async def _addresses(self, host: str) -> tuple[str, ...]:
         try:
@@ -144,7 +146,7 @@ class SafeHTTP:
                     target = httpcore.URL(
                         scheme=vetted.raw_scheme, host=vetted.raw_host, target=vetted.raw_path,
                     )
-                    async with httpcore.AsyncConnectionPool(
+                    async with (self.gate if self.gate is not None else nullcontext()), httpcore.AsyncConnectionPool(
                         ssl_context=self.tls, network_backend=PinnedBackend(host, port, addresses),
                         max_connections=1, max_keepalive_connections=0,
                     ) as pool:
