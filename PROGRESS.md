@@ -6,7 +6,7 @@ Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly tw
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
 | 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
-| 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL over TLS | Supabase connection and project quota remain to be verified |
+| 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL and hosted Supabase | Live Gemini batch quota remains to be verified |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Awaiting authorization | Phase 3 and repeatable fixtures |
 | 5. Deployment, documentation and submission | Pending | Phase 4, user deployment approval, and verified free-tier accounts |
@@ -39,7 +39,7 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 - [x] Enforce normalized SHA-256 uniqueness across channels and deduplicate concurrent and in-flight submissions.
 - [x] Add CSV upload, persisted row progress, bounded workers, quota reservations, filtered retrieval and formula-safe export.
 - [x] Run 133 tests with isolated local PostgreSQL and a separate real-loopback HTTP smoke. The 30-row fixture produced 25 processed, two duplicate and three failed rows.
-- [ ] Verify the hosted database with `DATABASE_URL` and a trusted `DATABASE_SSL_ROOT_CERT` if needed.
+- [x] Apply both versions to hosted Supabase and verify readiness and persistence across application lifespans. Use the Supabase CA and a ten-second connection timeout for this session pooler.
 - [ ] Run a small real-Gemini batch after confirming sufficient free-tier quota. Phase 1 live single-ingest evidence is already recorded.
 
 ## Phase 3 · Human review, webhook and frontend
@@ -50,7 +50,7 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 - [x] Run all 140 backend tests, frontend lint/build checks, and a headless Edge smoke on FastAPI's compiled frontend against isolated PostgreSQL.
 - [x] Verify real HTTPS delivery and retry using synthetic data and a public testing receiver. The persisted attempt statuses were 503 and 200.
 
-The browser check used a webhook response fixture and Gemini's missing-key fallback to conserve quota. Hosted Supabase verification and the live Gemini batch remain open.
+The browser check used a webhook response fixture and Gemini's missing-key fallback to conserve quota. Hosted Supabase readiness and persistence were verified separately. The live Gemini batch remains open.
 
 ## Phase 4 · Security audit, testing and bug fixes
 

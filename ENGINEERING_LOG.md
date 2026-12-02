@@ -83,3 +83,11 @@ Review is a versioned update that preserves the immutable intake response. Chang
 **Real outbound verification.** In a separate isolated run, a synthetic approved lead produced a real HTTPS POST to HTTPBingo with response 503. After changing the test destination and using manual retry, the second POST returned 200. Both attempts and their durations were persisted under one event ID, and the lead stayed APPROVED.
 
 Hosted Supabase, live Gemini batch, the broader Phase 4 audit, and deployment/submission checks remain pending.
+
+## 2 December 2026 · Hosted Supabase verification
+
+The saved URL loaded successfully and uses the Supabase session pooler on port 5432. The system CA store and the bundled public CA store rejected the certificate chain. The Supabase root CA passed hostname and chain verification with `verify-full`. A credential-free handshake confirmed TLS 1.3 on the application-to-pooler connection. The hosted PostgreSQL server reported version 17.12 and `pg_stat_ssl.ssl=false` for its backend session.
+
+Both migrations applied to the hosted LeadOps schema. A second migration run applied zero changes. A three-second pool acquisition timed out while establishing and initializing a session. In the diagnostic run, a pooled connection became ready in 3.51 seconds with a ten-second limit. Verification used that limit and the Supabase CA via process environment overrides. Persist `DATABASE_SSL_ROOT_CERT` and `DATABASE_TIMEOUT_SECONDS=10` in the local environment for subsequent runs.
+
+Both FastAPI lifespans returned HTTP 200 for database readiness. The first returned HTTP 201 for a marked synthetic intake. A fresh application and connection pool retrieved the same raw text, original response, submission and trace with HTTP 200. The single synthetic record remains in the hosted database. The smoke exercised an input that requires no Gemini call or webhook. Phase 4 remains awaiting authorization.
