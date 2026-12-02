@@ -1,13 +1,13 @@
 # LeadOps development tracker
 
-Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0 and 1 were authorized. Phase 2 awaits authorization.
+Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0–2 were authorized. Phase 3 awaits authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
 | 0. Engineering specification | Complete | Local PS.pdf and published provider documentation |
 | 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
-| 2. Persistence, deduplication and batch | Awaiting authorization | Phase 1 and a test PostgreSQL connection |
-| 3. Human review, outbound webhook and frontend | Pending | Phase 2 and a controllable public receiver for a smoke check |
+| 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL over TLS | Supabase connection and project quota remain to be verified |
+| 3. Human review, outbound webhook and frontend | Awaiting authorization | Phase 2 and a controllable public receiver for a smoke check |
 | 4. Security audit, testing and bug fixes | Pending | Phase 3 and repeatable fixtures |
 | 5. Deployment, documentation and submission | Pending | Phase 4, user deployment approval, and verified free-tier accounts |
 
@@ -35,12 +35,12 @@ Local acceptance includes the PDF intake envelope and validation errors, honest 
 
 ## Phase 2 · Persistence, deduplication and batch
 
-- [ ] Add Postgres migrations, stage checkpoints, submission audit and restart recovery.
-- [ ] Add normalized SHA-256 uniqueness and concurrent duplicate handling.
-- [ ] Add CSV parsing, persistent row progress, bounded claims and provider quota reservations.
-- [ ] Run real-Postgres concurrency and restart checks plus a 25–50 row batch fixture.
-
-Acceptance is data surviving a restart, one canonical lead for a concurrent replay, isolated row failures, visible progress and measured provider pacing.
+- [x] Add versioned migrations, TLS-verified connection pooling, stage checkpoints, submission audit and restart recovery.
+- [x] Enforce normalized SHA-256 uniqueness across channels and deduplicate concurrent and in-flight submissions.
+- [x] Add CSV upload, persisted row progress, bounded workers, quota reservations, filtered retrieval and formula-safe export.
+- [x] Run 133 tests with isolated local PostgreSQL and a separate real-loopback HTTP smoke. The 30-row fixture produced 25 processed, two duplicate and three failed rows.
+- [ ] Verify the hosted database with `DATABASE_URL` and a trusted `DATABASE_SSL_ROOT_CERT` if needed.
+- [ ] Run a small real-Gemini batch after confirming sufficient free-tier quota. Phase 1 live single-ingest evidence is already recorded.
 
 ## Phase 3 · Human review, webhook and frontend
 
