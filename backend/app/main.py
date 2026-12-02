@@ -21,6 +21,7 @@ from .dns_lookup import DNSLookup
 from .enrichment import Enricher
 from .extraction import GeminiExtractor
 from .pipeline import Pipeline, validated_input
+from .public_api import PublicBoundary, PublicLimits
 from .quota import ProviderQuota
 from .review import Reviewer, ReviewRequest
 from .safe_http import SafeHTTP
@@ -60,6 +61,7 @@ def create_app(
                 dns = DNSLookup(config.dns_timeout_seconds, verification)
                 safe_http = SafeHTTP(dns, verification)
                 app.state.settings = config
+                app.state.public_limits = PublicLimits(config)
                 app.state.store = database
                 app.state.pipeline = Pipeline(
                     GeminiExtractor(config, http, ProviderQuota(database)),
@@ -75,6 +77,7 @@ def create_app(
             await database.close()
 
     app = FastAPI(title="LeadOps", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(PublicBoundary)
     app.add_exception_handler(ApiError, api_error_response)
     app.add_exception_handler(StorageUnavailable, storage_error_response)
     app.add_exception_handler(Exception, unexpected_error_response)

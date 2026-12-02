@@ -23,6 +23,7 @@ def connection_options(settings: Settings) -> tuple[str, dict]:
         raise StorageUnavailable("DATABASE_URL is required")
     return url, {
         "sslmode": "verify-full",
+        "gssencmode": "disable",
         "sslrootcert": settings.database_ssl_root_cert or "system",
         "connect_timeout": max(2, ceil(settings.database_timeout_seconds)),
         "row_factory": dict_row,

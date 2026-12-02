@@ -38,3 +38,7 @@ class Settings(BaseSettings):
     webhook_timeout_seconds: Annotated[float, Field(gt=0, le=10)] = 5
     webhook_requests_per_minute: Annotated[int, Field(ge=1, le=240)] = 10
     public_app_origin: str | None = None
+    public_requests_per_minute_per_ip: Annotated[int, Field(ge=1, le=10000)] = 120
+    public_requests_per_minute_global: Annotated[int, Field(ge=1, le=10000)] = 300
+    public_mutations_per_minute_per_ip: Annotated[int, Field(ge=1, le=10000)] = 15
+    public_mutations_per_minute_global: Annotated[int, Field(ge=1, le=10000)] = 60

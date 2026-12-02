@@ -30,7 +30,7 @@ async def request_until(client, url, predicate, timeout=30):
             value = response.json()
             if predicate(value):
                 return value
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.25)
 
 
 async def upload(client, text: str):
