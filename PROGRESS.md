@@ -1,6 +1,6 @@
 # LeadOps development tracker
 
-Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly two hands-on hours per day. Phases 0–3 were authorized. Phase 4 awaits authorization.
+Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and local Phase 5 preparation are complete. Publication and deployment await authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
@@ -8,8 +8,8 @@ Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD at roughly tw
 | 1. Core backend pipeline | Implemented and verified locally with live Gemini | Project billing tier and exact quotas still need AI Studio confirmation before deployment |
 | 2. Persistence, deduplication and batch | Implemented and verified against local PostgreSQL and hosted Supabase | Live Gemini batch quota remains to be verified |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
-| 4. Security audit, testing and bug fixes | Awaiting authorization | Phase 3 and repeatable fixtures |
-| 5. Deployment, documentation and submission | Pending | Phase 4, user deployment approval, and verified free-tier accounts |
+| 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
+| 5. Deployment, documentation and submission | Prepared locally | Restricted Render DB login, confirmed AI Studio quotas, and approval to publish and deploy |
 
 ## Phase 0 · Engineering specification
 
@@ -54,17 +54,19 @@ The browser check used a webhook response fixture and Gemini's missing-key fallb
 
 ## Phase 4 · Security audit, testing and bug fixes
 
-- [ ] Verify request/rate limits, SQL parameterization, CORS and secret handling.
-- [ ] Test private-address and rebinding protection, redirect rules, CSV formulas, unsafe inputs, and quota exhaustion.
-- [ ] Run regression and end-to-end tests. Record real bugs, fixes and remaining risks.
+- [x] Audit request limits, SQL parameters, same-origin frontend requests, secret handling, destination redaction and browser rendering.
+- [x] Add public per-peer/global API throttles and verify private-address, rebinding, redirect, formula and quota controls through regressions.
+- [x] Pass 142 tests, frontend lint/build and compiled Edge smoke. Verify hosted deduplication, batch, review and delivery-history persistence with synthetic records and delivery fixtures.
 
 Acceptance is evidence from executed checks covering the security controls and the PDF's edge cases. Record any unresolved gap before deployment.
 
 ## Phase 5 · Deployment, documentation and submission
 
-- [ ] Verify each account and its free allocations, DB pooler/TLS and hosted egress. Obtain authorization for external deployment.
+- [x] Prepare one free Render service, production startup, reproducible builds and the verified public Supabase CA. Document how to use a restricted runtime role and apply future migrations.
+- [ ] Create and verify the restricted Supabase runtime login, confirm Gemini Free Tier quotas, and obtain authorization to publish and deploy.
 - [ ] Publish the public GitHub repository and deploy the frontend and API. Confirm persistence, cold/warm access and live outbound retry.
-- [ ] Write README with the working deployed curl example and the one-page DECISIONS.md from actual evidence.
+- [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
+- [ ] Add the verified public URLs and working live curl command to README after deployment.
 - [ ] Verify the submission URLs and evaluation-window availability, then prepare the submission materials for the user.
 
 Acceptance is the public URL and public repository working independently of local setup, authentic incremental Git history, a reproducible unauthenticated smoke check, and the complete submission checklist.
