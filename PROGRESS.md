@@ -66,7 +66,7 @@ Acceptance is evidence from executed checks covering the security controls and t
 - [x] Prepare one free Render service, production startup, reproducible builds and the verified public Supabase CA. Document how to use a restricted runtime role and apply future migrations.
 - [x] Provision the restricted Supabase runtime login. Verify hostname-validated TLS, denied administrative work and DELETE, and hosted application persistence across fresh pools.
 - [x] Verify the current runtime credential privately and scan release files for credential values and private paths.
-- [ ] Obtain authorization to publish and deploy.
+- [x] Obtain authorization to publish `main` to `SarthakKGP/LeadOps` and provide Render deployment instructions.
 - [ ] Publish the public GitHub repository and deploy the frontend and API. Confirm persistence, cold/warm access and live outbound retry.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
 - [ ] Add the verified public URLs and working live curl command to README after deployment.

@@ -139,24 +139,16 @@ The assignment requires an unauthenticated shared workspace. Anyone with the URL
 
 The [Blueprint](render.yaml) defines one free native Python service. It builds the locked frontend, binds one Uvicorn worker to Render's `PORT`, and checks `/api/health`. Render reads the tracked **public Supabase CA** at `deploy/supabase-prod-ca-2021.crt`. The ignored local certificate and credentials remain in the workspace. [Render Free](https://render.com/docs/free) · [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
-After publication and deployment are authorized:
-
-1. Create or connect an empty public GitHub repository and push `main` with its existing history.
-
-   ```bash
-   gh repo create OWNER/REPOSITORY --public --source=. --remote=origin --push
-   ```
-
-   For an existing empty public repo, use `git remote add origin https://github.com/OWNER/REPOSITORY.git` and `git push -u origin main`.
-2. Apply migrations locally with the owner connection whenever a migration changes. On the current Supabase project, both migrations have already been applied. The restricted Session pooler login passed the hosted readiness, ingest and restart persistence checks using `verify-full`. For a new database, use the same limited grants. See [runtime role setup](deploy/database.md).
-3. Create the Render Blueprint from `main`. Supply the restricted `DATABASE_URL` and `GEMINI_API_KEY` in Render. The Blueprint sets the verified project's application ceilings. Keep the plan Free. The build and runtime use the tracked public CA, and database migrations run from the operator's machine.
-4. Once deployed, verify the public dashboard, Swagger, readiness, inbound API and 400 contract, batch and review flows, delivery, and export from a clean session. Then update the submission section with verified URLs and a live curl command.
+1. In the Render Dashboard, select **New → Blueprint**, connect `SarthakKGP/LeadOps`, and select `main` with the root `render.yaml`. [Render Blueprint setup](https://render.com/docs/infrastructure-as-code)
+2. Confirm the preview shows one **Free** web service and no Render database. LeadOps uses the existing Supabase project where both migrations have already been applied. Apply any future migrations locally with the owner connection. [Runtime role setup](deploy/database.md)
+3. Enter the restricted `DATABASE_URL` and `GEMINI_API_KEY` directly in Render's secret fields. The restricted Session pooler login passed hosted readiness, intake and restart persistence checks with `verify-full`. The Blueprint supplies the tracked public CA and the application's Gemini ceilings.
+4. Once the service is live, open the dashboard, `/api/health` and `/docs`. Verify the inbound API and its 400 contract, batch and review flows, delivery, and export from a clean session. Then record the public URLs and the verified live curl command below.
 
 ### Final submission links
 
 - Public frontend URL · Pending deployment and verification
 - Public API URL · Pending deployment and verification
-- Public GitHub URL · Pending publication authorization
+- Public GitHub URL · [SarthakKGP/LeadOps](https://github.com/SarthakKGP/LeadOps)
 - Working live curl · Add the verified command here after the public smoke test passes
 
 Engineering trade-offs are in [DECISIONS.md](DECISIONS.md). Requirement coverage is in [TRACEABILITY.md](TRACEABILITY.md).
