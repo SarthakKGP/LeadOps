@@ -146,9 +146,22 @@ The [Blueprint](render.yaml) defines one free native Python service. It builds t
 
 ### Final submission links
 
-- Public frontend URL · Pending deployment and verification
-- Public API URL · Pending deployment and verification
+- Public frontend · [LeadOps demo](https://endless-forbes-vacuum-cooked.trycloudflare.com/)
+- Public API · [Swagger](https://endless-forbes-vacuum-cooked.trycloudflare.com/docs) · [Readiness](https://endless-forbes-vacuum-cooked.trycloudflare.com/api/health)
 - Public GitHub URL · [SarthakKGP/LeadOps](https://github.com/SarthakKGP/LeadOps)
-- Working live curl · Add the verified command here after the public smoke test passes
+
+The submission demo runs on the developer's Windows machine through a temporary Cloudflare Quick Tunnel. The link needs the machine awake and both the app and tunnel processes running. Restarting the tunnel assigns a new URL. The shared public workspace is for synthetic inputs only. [Cloudflare Quick Tunnel availability](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+### Tested live intake
+
+Run this from Bash or Git Bash. The first submission returned HTTP 201. The exact command was replayed and returned HTTP 200 with the original decision. Both fresh business inquiries in the public smoke went to `NEEDS_REVIEW` after transient Gemini failures. Their inputs, decisions and traces persisted. The application skipped enrichment on those records because extraction was unavailable. Independent live MX and website checks for `python.org` passed.
+
+```bash
+curl --fail-with-body --silent --show-error \
+  'https://endless-forbes-vacuum-cooked.trycloudflare.com/api/ingest' \
+  -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+{"source":"form","external_id":"submission-sales-demo","raw_text":"Hello, I'm Jordan Demo at Python Software Foundation. Could you send a sales quote for a 12-seat workflow integration? Our budget is USD 7,500 and we want to start this month. Please reply to leadops-tunnel-demo@python.org. Our website is https://www.python.org/."}
+JSON
+```
 
 Engineering trade-offs are in [DECISIONS.md](DECISIONS.md). Requirement coverage is in [TRACEABILITY.md](TRACEABILITY.md).

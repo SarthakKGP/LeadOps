@@ -1,6 +1,6 @@
 # LeadOps development tracker
 
-Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. The public GitHub repository is verified. Render deployment and public application checks are pending.
+Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. The public GitHub repository and temporary Cloudflare demo were verified. Render deployment is pending.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. The public G
 | 2. Persistence, deduplication and batch | Verified against local PostgreSQL and hosted Supabase, including live Gemini CSV processing | Fresh Gmail and spam rows reached review through fallback after repeated provider errors. Successful extraction for both was verified in Phase 1 single intake |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
-| 5. Deployment, documentation and submission | GitHub publication and hosted runtime verification complete | Deploy the Free Render Blueprint and verify the public app |
+| 5. Deployment, documentation and submission | GitHub and temporary public demo verified | Keep the Windows host and tunnel running through evaluation. Render card verification blocked the Free deployment |
 
 ## Phase 0 · Engineering specification
 
@@ -68,9 +68,10 @@ Acceptance is evidence from executed checks covering the security controls and t
 - [x] Verify the current runtime credential privately and scan release files for credential values and private paths.
 - [x] Obtain authorization to publish `main` to `SarthakKGP/LeadOps` and provide Render deployment instructions.
 - [x] Publish `main` to the public GitHub repository and verify the full history and repository tree without authentication.
-- [ ] Deploy the frontend and API on Render Free. Confirm persistence, cold/warm access and live outbound retry.
+- [x] Verify the temporary public frontend, Swagger, readiness, curl intake and persisted trace using the restricted hosted database login.
+- [ ] Deploy to a lasting host and verify its restart, cold start and public outbound delivery. The Render Blueprint remains available.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
-- [ ] Add the verified public URLs and working live curl command to README after deployment.
-- [ ] Verify the submission URLs and evaluation-window availability, then prepare the submission materials for the user.
+- [x] Add the verified public submission links, working live curl command and temporary availability limitations to README.
+- [ ] Keep the temporary demo available for the evaluation window. Recheck live Gemini on the public endpoint when provider responses recover.
 
 Acceptance is the public URL and public repository working independently of local setup, authentic incremental Git history, a reproducible unauthenticated smoke check, and the complete submission checklist.
