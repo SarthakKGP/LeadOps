@@ -1,6 +1,6 @@
 # LeadOps development tracker
 
-Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and local Phase 5 preparation are complete. Publication and deployment await authorization.
+Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. The public GitHub repository is verified. Render deployment and public application checks are pending.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and 
 | 2. Persistence, deduplication and batch | Verified against local PostgreSQL and hosted Supabase, including live Gemini CSV processing | Fresh Gmail and spam rows reached review through fallback after repeated provider errors. Successful extraction for both was verified in Phase 1 single intake |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
-| 5. Deployment, documentation and submission | Prepared locally. Hosted runtime credential and application smoke verified | Approval to publish and deploy |
+| 5. Deployment, documentation and submission | GitHub publication and hosted runtime verification complete | Deploy the Free Render Blueprint and verify the public app |
 
 ## Phase 0 · Engineering specification
 
@@ -67,7 +67,8 @@ Acceptance is evidence from executed checks covering the security controls and t
 - [x] Provision the restricted Supabase runtime login. Verify hostname-validated TLS, denied administrative work and DELETE, and hosted application persistence across fresh pools.
 - [x] Verify the current runtime credential privately and scan release files for credential values and private paths.
 - [x] Obtain authorization to publish `main` to `SarthakKGP/LeadOps` and provide Render deployment instructions.
-- [ ] Publish the public GitHub repository and deploy the frontend and API. Confirm persistence, cold/warm access and live outbound retry.
+- [x] Publish `main` to the public GitHub repository and verify the full history and repository tree without authentication.
+- [ ] Deploy the frontend and API on Render Free. Confirm persistence, cold/warm access and live outbound retry.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
 - [ ] Add the verified public URLs and working live curl command to README after deployment.
 - [ ] Verify the submission URLs and evaluation-window availability, then prepare the submission materials for the user.
