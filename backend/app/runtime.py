@@ -8,8 +8,8 @@ def database_loop():
     return asyncio.new_event_loop()
 
 
-def uvicorn_loop(*, use_subprocess=False):
-    return database_loop
+def uvicorn_loop():
+    return database_loop()
 
 
 def run_database(coroutine):

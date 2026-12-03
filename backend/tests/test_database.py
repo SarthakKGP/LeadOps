@@ -1,4 +1,7 @@
+import asyncio
+
 import pytest
+from uvicorn import Config
 
 from backend.app.config import Settings
 from backend.app.db import Database, StorageUnavailable, connection_options
@@ -21,6 +24,16 @@ def test_runtime_overrides_insecure_tls_in_connection_string():
     settings = Settings(_env_file=None, database_url="postgresql://localhost/db?sslmode=disable")
     _, options = connection_options(settings)
     assert options["sslmode"] == "verify-full"
+
+
+def test_uvicorn_custom_loop_factory_returns_a_running_loop():
+    config = Config("backend.app.main:app", loop="backend.app.runtime:uvicorn_loop")
+
+    async def current_loop():
+        return asyncio.get_running_loop()
+
+    with asyncio.Runner(loop_factory=config.get_loop_factory()) as runner:
+        assert runner.run(current_loop()) is runner.get_loop()
 
 
 def test_versioned_migration_is_repeatable_and_connection_uses_tls():
