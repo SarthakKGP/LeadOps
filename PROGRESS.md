@@ -1,6 +1,6 @@
 # LeadOps development tracker
 
-Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and local Phase 5 preparation are complete. Publication and deployment await authorization.
+Updated 3 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and local Phase 5 preparation are complete. Publication and deployment await authorization.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Updated 2 December 2026 (Asia/Kolkata). Deadline is December 3 EOD. Phase 4 and 
 | 2. Persistence, deduplication and batch | Verified against local PostgreSQL and hosted Supabase, including live Gemini CSV processing | Fresh Gmail and spam rows reached review through fallback after repeated provider errors. Successful extraction for both was verified in Phase 1 single intake |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
-| 5. Deployment, documentation and submission | Prepared locally | Restricted Supabase runtime login and approval to publish and deploy |
+| 5. Deployment, documentation and submission | Prepared locally. Hosted restricted role and application smoke verified | Verify the current runtime credential privately and obtain approval to publish and deploy |
 
 ## Phase 0 · Engineering specification
 
@@ -64,7 +64,8 @@ Acceptance is evidence from executed checks covering the security controls and t
 ## Phase 5 · Deployment, documentation and submission
 
 - [x] Prepare one free Render service, production startup, reproducible builds and the verified public Supabase CA. Document how to use a restricted runtime role and apply future migrations.
-- [ ] Create and verify the restricted Supabase runtime login and obtain authorization to publish and deploy.
+- [x] Provision the restricted Supabase runtime login. Verify hostname-validated TLS, denied administrative work and DELETE, and hosted application persistence across fresh pools.
+- [ ] Verify the current runtime credential privately and obtain authorization to publish and deploy.
 - [ ] Publish the public GitHub repository and deploy the frontend and API. Confirm persistence, cold/warm access and live outbound retry.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
 - [ ] Add the verified public URLs and working live curl command to README after deployment.

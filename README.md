@@ -148,7 +148,7 @@ After publication and deployment are authorized:
    ```
 
    For an existing empty public repo, use `git remote add origin https://github.com/OWNER/REPOSITORY.git` and `git push -u origin main`.
-2. Apply migrations locally with the owner connection whenever a migration changes. On the current Supabase project, both migrations have already been applied. Use a separate runtime login under the session pooler. Grant only schema usage, read access to `schema_migrations`, the table operations the app uses, and trace-sequence usage. See [runtime role setup](deploy/database.md).
+2. Apply migrations locally with the owner connection whenever a migration changes. On the current Supabase project, both migrations have already been applied. The restricted Session pooler login passed the hosted readiness, ingest and restart persistence checks using `verify-full`. For a new database, use the same limited grants. See [runtime role setup](deploy/database.md).
 3. Create the Render Blueprint from `main`. Supply the restricted `DATABASE_URL` and `GEMINI_API_KEY` in Render. The Blueprint sets the verified project's application ceilings. Keep the plan Free. The build and runtime use the tracked public CA, and database migrations run from the operator's machine.
 4. Once deployed, verify the public dashboard, Swagger, readiness, inbound API and 400 contract, batch and review flows, delivery, and export from a clean session. Then update the submission section with verified URLs and a live curl command.
 

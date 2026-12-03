@@ -44,4 +44,4 @@ Use the owner connection from the operator's machine for `python -m backend.app.
    Expect `true, true, false, false` in that order. Enter `\q` to exit.
 5. Prepare the Session pooler URL using `leadops_app.PROJECT_REF` as the username. URI-encode the password locally. When deployment is authorized, enter this URL directly as Render's secret `DATABASE_URL`. Keep the owner URL on the operator's machine. Review runtime grants when future migrations add objects.
 
-The existing hosted application was verified with the project's saved login. Provisioning and verifying the dedicated Render login are deployment prerequisites.
+The hosted application smoke passed with `leadops_app` and `verify-full`. Keep the owner connection separate for migrations. When rotating the runtime password, reauthenticate through the Session pooler before using the new URL. Enter passwords through private prompts and save the runtime URL in Render's secret field after deployment is authorized. [Supabase password rotation troubleshooting](https://supabase.com/kb/troubleshooting/supavisor-error-password-authentication-failed-after-password-rotation)
