@@ -133,11 +133,13 @@ Set a public receiver in **Webhook settings**. Open a lead in **Needs review**, 
 
 Keys stay server-side. SQL is parameterized and the database connection verifies the pooler hostname. The egress client rejects private and reserved addresses, pins validated IPs, and blocks webhook redirects. Input bytes, batch size, workers and provider use are bounded. CSV export escapes spreadsheet formulas. Browser rendering treats user text as text.
 
-The assignment requires an unauthenticated shared workspace. Anyone with the URL can read or change demo data and settings, and distributed traffic can consume available capacity. Use synthetic data. Request counters reset on restart. The Render launch settings use transport peers for throttling, so visitors behind a shared proxy may share a budget. Identical independent messages can merge. DNS and website reachability are signals for routing. Render Free can sleep after inactivity, which pauses work until the app wakes. PostgreSQL retains the queue during that pause.
+The assignment requires an unauthenticated shared workspace. Anyone with the URL can read or change demo data and settings, and distributed traffic can consume available capacity. Use synthetic data. Request counters reset on restart. The launch settings use transport peers for throttling, so visitors behind a shared proxy may share a budget. Identical independent messages can merge. DNS and website reachability are signals for routing. PostgreSQL retains the queue while the hosting process is asleep.
 
-## Publication and Render
+## Deployment
 
-For the card-free FadeHost setup, see the [FadeHost Free deployment guide](deploy/fadehost.md).
+The public demo runs on FadeHost Free. See the [FadeHost deployment guide](deploy/fadehost.md).
+
+### Optional Render deployment
 
 The [Blueprint](render.yaml) defines one free native Python service. It builds the locked frontend, binds one Uvicorn worker to Render's `PORT`, and checks `/api/health`. Render reads the tracked **public Supabase CA** at `deploy/supabase-prod-ca-2021.crt`. The ignored local certificate and credentials remain in the workspace. [Render Free](https://render.com/docs/free) · [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
@@ -148,22 +150,24 @@ The [Blueprint](render.yaml) defines one free native Python service. It builds t
 
 ### Final submission links
 
-- Public frontend · [LeadOps demo](https://endless-forbes-vacuum-cooked.trycloudflare.com/)
-- Public API · [Swagger](https://endless-forbes-vacuum-cooked.trycloudflare.com/docs) · [Readiness](https://endless-forbes-vacuum-cooked.trycloudflare.com/api/health)
+- Public frontend · [LeadOps demo](https://leadops.fadehost.app/)
+- Public API · [Swagger](https://leadops.fadehost.app/docs) · [Readiness](https://leadops.fadehost.app/api/health)
 - Public GitHub URL · [SarthakKGP/LeadOps](https://github.com/SarthakKGP/LeadOps)
 
-The submission demo runs on the developer's Windows machine through a temporary Cloudflare Quick Tunnel. The link needs the machine awake and both the app and tunnel processes running. Restarting the tunnel assigns a new URL. The shared public workspace is for synthetic inputs only. [Cloudflare Quick Tunnel availability](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+FadeHost Free can sleep when idle. The first request after idle may take a few seconds while the app wakes. Wait for `/api/health` to return `200` before submitting if the demo is waking up. Background work pauses during sleep and its queue remains in Supabase. [FadeHost web address and idle sleep](https://www.fadehost.com/docs/app-hosting/#web-address)
 
 ### Tested live intake
 
-Run this from Bash or Git Bash. The first submission returned HTTP 201. The exact command was replayed and returned HTTP 200 with the original decision. Both fresh business inquiries in the public smoke went to `NEEDS_REVIEW` after transient Gemini failures. Their inputs, decisions and traces persisted. The application skipped enrichment on those records because extraction was unavailable. Independent live MX and website checks for `python.org` passed.
+Run this from Bash or Git Bash. On FadeHost the exact command returned HTTP 200 and replayed the original `NEEDS_REVIEW` decision for this pre-migration sample. Change the inquiry text to test a new submission.
 
 ```bash
 curl --fail-with-body --silent --show-error \
-  'https://endless-forbes-vacuum-cooked.trycloudflare.com/api/ingest' \
+  'https://leadops.fadehost.app/api/ingest' \
   -H 'Content-Type: application/json' --data-binary @- <<'JSON'
 {"source":"form","external_id":"submission-sales-demo","raw_text":"Hello, I'm Jordan Demo at Python Software Foundation. Could you send a sales quote for a 12-seat workflow integration? Our budget is USD 7,500 and we want to start this month. Please reply to leadops-tunnel-demo@python.org. Our website is https://www.python.org/."}
 JSON
 ```
+
+A separate fresh business inquiry returned HTTP 201 and `AUTO_QUALIFIED` on FadeHost. Gemini 3.1 Flash-Lite classified it as `SALES` with confidence `1.0`. Live `python.org` MX and website checks passed, and the app persisted ten trace events. A three-row CSV completed with one processed row, one linked duplicate and one invalid row.
 
 Engineering trade-offs are in [DECISIONS.md](DECISIONS.md). Requirement coverage is in [TRACEABILITY.md](TRACEABILITY.md).

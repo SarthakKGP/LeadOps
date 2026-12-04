@@ -1,6 +1,6 @@
 # LeadOps development tracker
 
-Updated 5 December 2026 (Asia/Kolkata). The public GitHub repository and temporary Cloudflare demo were verified for submission. FadeHost Free setup is prepared and its live deployment is pending.
+Updated 5 December 2026 (Asia/Kolkata). The public GitHub repository and FadeHost Free deployment are verified. FadeHost is the current submission URL.
 
 | Phase | Status | Dependencies |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Updated 5 December 2026 (Asia/Kolkata). The public GitHub repository and tempora
 | 2. Persistence, deduplication and batch | Verified against local PostgreSQL and hosted Supabase, including live Gemini CSV processing | Fresh Gmail and spam rows reached review through fallback after repeated provider errors. Successful extraction for both was verified in Phase 1 single intake |
 | 3. Human review, outbound webhook and frontend | Implemented and verified locally | Production build, isolated PostgreSQL, Playwright Edge and a public HTTPS receiver |
 | 4. Security audit, testing and bug fixes | Complete locally | 142 backend tests, hosted persistence check, compiled-browser workflow |
-| 5. Deployment, documentation and submission | GitHub and temporary public demo verified. FadeHost setup prepared | Verify FadeHost's build, runtime memory and public readiness after the dashboard deployment |
+| 5. Deployment, documentation and submission | GitHub and public FadeHost deployment verified | Free hosting can sleep when idle. A forced cold start and production webhook delivery were outside the smoke |
 
 ## Phase 0 · Engineering specification
 
@@ -69,10 +69,9 @@ Acceptance is evidence from executed checks covering the security controls and t
 - [x] Obtain authorization to publish `main` to `SarthakKGP/LeadOps` and provide Render deployment instructions.
 - [x] Publish `main` to the public GitHub repository and verify the full history and repository tree without authentication.
 - [x] Verify the temporary public frontend, Swagger, readiness, curl intake and persisted trace using the restricted hosted database login.
-- [ ] Deploy to a lasting host and verify its restart, cold start and public outbound delivery. The Render Blueprint remains available.
+- [x] Verify FadeHost readiness, React, Swagger, live Gemini and DNS/HTTP enrichment, routing, CSV and persisted deduplication through unauthenticated production requests.
 - [x] Write README with local curl, actual screenshots and deployment instructions. Verify DECISIONS.md renders as one page.
-- [x] Add the verified public submission links, working live curl command and temporary availability limitations to README.
+- [x] Add verified FadeHost submission links, the tested live curl command and Free idle-sleep behavior to README.
 - [x] Prepare the FadeHost Free Python 3.13 build and document the existing restricted Supabase role, TLS settings and application quotas.
-- [ ] Keep the temporary demo available for the evaluation window. Recheck live Gemini on the public endpoint when provider responses recover.
 
 Acceptance is the public URL and public repository working independently of local setup, authentic incremental Git history, a reproducible unauthenticated smoke check, and the complete submission checklist.
