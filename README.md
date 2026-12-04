@@ -137,6 +137,8 @@ The assignment requires an unauthenticated shared workspace. Anyone with the URL
 
 ## Publication and Render
 
+For the card-free FadeHost setup, see the [FadeHost Free deployment guide](deploy/fadehost.md).
+
 The [Blueprint](render.yaml) defines one free native Python service. It builds the locked frontend, binds one Uvicorn worker to Render's `PORT`, and checks `/api/health`. Render reads the tracked **public Supabase CA** at `deploy/supabase-prod-ca-2021.crt`. The ignored local certificate and credentials remain in the workspace. [Render Free](https://render.com/docs/free) · [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
 1. In the Render Dashboard, select **New → Blueprint**, connect `SarthakKGP/LeadOps`, and select `main` with the root `render.yaml`. [Render Blueprint setup](https://render.com/docs/infrastructure-as-code)

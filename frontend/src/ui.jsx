@@ -1,4 +1,5 @@
-import { AlertCircle, LoaderCircle } from 'lucide-react'
+import AlertCircle from 'lucide-react/icons/circle-exclamation-point'
+import LoaderCircle from 'lucide-react/icons/loader-circle'
 
 export const labels = {
   AUTO_QUALIFIED: 'Auto-qualified', NEEDS_REVIEW: 'Needs review', APPROVED: 'Approved', REJECTED: 'Rejected',

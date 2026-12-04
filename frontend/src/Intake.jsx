@@ -1,5 +1,11 @@
 import { useRef, useState } from 'react'
-import { ArrowUpFromLine, ClipboardPenLine, Download, FileSpreadsheet, FileText, FlaskConical, RotateCcw } from 'lucide-react'
+import ArrowUpFromLine from 'lucide-react/icons/arrow-up-from-line'
+import ClipboardPenLine from 'lucide-react/icons/clipboard-pen-line'
+import Download from 'lucide-react/icons/download'
+import FileSpreadsheet from 'lucide-react/icons/file-spreadsheet'
+import FileText from 'lucide-react/icons/file-text'
+import FlaskConical from 'lucide-react/icons/flask-conical'
+import RotateCcw from 'lucide-react/icons/rotate-ccw'
 import { api, useResource } from './api'
 import { Badge, Confidence, ErrorNote, Intro, Link, PageTitle, pretty, sources, Spinner } from './ui'
 
